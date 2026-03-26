@@ -1,0 +1,37 @@
+default_language_version:
+  python: python3.12
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.4.0
+    hooks:
+      # general:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-added-large-files
+        exclude: static/swagger-ui-bundle.js
+      # executable files:
+      - id: check-executables-have-shebangs
+      # other files (markup & docs):
+      - id: check-json
+      - id: check-yaml
+
+  - repo: https://github.com/pycqa/isort
+    rev: 6.0.1
+    hooks:
+      - id: isort
+
+  - repo: https://github.com/psf/black
+    rev: 25.1.0
+    hooks:
+      - id: black
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        language: system
+        entry: mypy app/
+        pass_filenames: false
+        require_serial: true
+        types_or: [python, pyi]

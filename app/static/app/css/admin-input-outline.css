@@ -1,0 +1,151 @@
+:root {
+  --adm-field-bg: #ffffff;
+  --adm-field-fg: #0f172a;
+  --adm-field-border: #e2e8f0;
+  --adm-field-border-hover: #cbd5e1;
+  --adm-field-border-focus: #2563eb;
+  --adm-field-radius: 0.5rem;
+  --adm-field-height: 2.5rem;
+  --adm-field-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+html.dark {
+  --adm-field-bg: #0f172a;
+  --adm-field-fg: #f8fafc;
+  --adm-field-border: #334155;
+  --adm-field-border-hover: #475569;
+  --adm-field-border-focus: #60a5fa;
+  --adm-field-shadow: 0 1px 2px rgba(2, 6, 23, 0.4);
+}
+
+.group\/row input[type="text"],
+.group\/row input[type="number"],
+.group\/row input[type="email"],
+.group\/row input[type="url"],
+.group\/row input[type="password"],
+.group\/row input[type="search"],
+.group\/row input[type="date"],
+.group\/row input[type="datetime-local"],
+.group\/row textarea,
+.group\/row select,
+.group\/row .vTextField,
+.group\/row .vURLField,
+.group\/row .vIntegerField,
+.group\/row .vDateField,
+.group\/row .vDateTimeField,
+.select2-container--admin-autocomplete .select2-selection--single,
+.select2-container--admin-autocomplete .select2-selection--multiple {
+  border: 1px solid var(--adm-field-border) !important;
+  background: var(--adm-field-bg) !important;
+  color: var(--adm-field-fg) !important;
+  border-radius: var(--adm-field-radius) !important;
+  min-height: var(--adm-field-height) !important;
+  box-shadow: var(--adm-field-shadow) !important;
+}
+
+.group\/row input[type="text"],
+.group\/row input[type="number"],
+.group\/row input[type="email"],
+.group\/row input[type="url"],
+.group\/row input[type="password"],
+.group\/row input[type="search"],
+.group\/row input[type="date"],
+.group\/row input[type="datetime-local"],
+.group\/row .vTextField,
+.group\/row .vURLField,
+.group\/row .vIntegerField,
+.group\/row .vDateField,
+.group\/row .vDateTimeField,
+.group\/row select,
+.select2-container--admin-autocomplete .select2-selection--single {
+  padding: 0.5rem 0.75rem !important;
+}
+
+.group\/row textarea {
+  padding: 0.625rem 0.75rem !important;
+  width: 100% !important;
+  resize: vertical;
+}
+
+.group\/row input[type="file"] {
+  border: 1px solid var(--adm-field-border) !important;
+  background: var(--adm-field-bg) !important;
+  color: var(--adm-field-fg) !important;
+  border-radius: var(--adm-field-radius) !important;
+  min-height: var(--adm-field-height) !important;
+  width: 100% !important;
+  padding: 0.35rem 0.45rem !important;
+  box-shadow: var(--adm-field-shadow) !important;
+}
+
+.group\/row input[type="file"]::file-selector-button {
+  border: 1px solid var(--adm-field-border) !important;
+  border-radius: calc(var(--adm-field-radius) - 2px) !important;
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  padding: 0.4rem 0.75rem !important;
+  margin-right: 0.75rem !important;
+  cursor: pointer !important;
+  font-weight: 600 !important;
+}
+
+html.dark .group\/row input[type="file"]::file-selector-button {
+  background: #334155 !important;
+  color: #f8fafc !important;
+}
+
+.group\/row input:hover,
+.group\/row textarea:hover,
+.group\/row select:hover,
+.select2-container--admin-autocomplete .select2-selection--single:hover,
+.select2-container--admin-autocomplete .select2-selection--multiple:hover {
+  border-color: var(--adm-field-border-hover) !important;
+}
+
+.group\/row input:focus,
+.group\/row textarea:focus,
+.group\/row select:focus,
+.group\/row input[type="file"]:focus,
+.group\/row .vTextField:focus,
+.group\/row .vURLField:focus,
+.group\/row .vIntegerField:focus,
+.group\/row .vDateField:focus,
+.group\/row .vDateTimeField:focus,
+.select2-container--focus .select2-selection,
+.select2-container--open .select2-selection {
+  border-color: var(--adm-field-border-focus) !important;
+  box-shadow:
+    var(--adm-field-shadow),
+    0 0 0 2px color-mix(in srgb, var(--adm-field-border-focus) 20%, transparent) !important;
+  outline: none !important;
+}
+
+.select2-dropdown {
+  border: 1px solid var(--adm-field-border) !important;
+  background: var(--adm-field-bg) !important;
+  color: var(--adm-field-fg) !important;
+  border-radius: var(--adm-field-radius) !important;
+}
+
+/* Prevent double outline around select2 wrappers. */
+.related-widget-wrapper {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.select2-container--admin-autocomplete .select2-selection--single {
+  display: flex !important;
+  align-items: center !important;
+}
+
+.select2-container--admin-autocomplete .select2-selection__rendered {
+  padding: 0 !important;
+  line-height: 1.25rem !important;
+}
+
+/* Hide Django related-object action icons globally (add/change/delete/view). */
+.related-widget-wrapper-link {
+  display: none !important;
+}
