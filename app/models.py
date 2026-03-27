@@ -98,6 +98,7 @@ class Media(models.Model):
 
 class Collection(TimestampMixin):
     title = models.CharField(max_length=255)
+    short_description = models.CharField(max_length=100, blank=True, null=True)
     description = models.TextField(max_length=1000, blank=True, null=True)
     tags = ArrayField(
         base_field=models.CharField(max_length=32, choices=enum_choices(TagEnum)),
@@ -171,6 +172,7 @@ class Price(TimestampMixin):
 class Product(TimestampMixin):
     title = models.CharField(max_length=255)
     description = models.TextField(max_length=1000, blank=True, null=True)
+    is_availability = models.BooleanField(default=True)
     status = models.CharField(
         max_length=16,
         choices=enum_choices(StatusEnum),

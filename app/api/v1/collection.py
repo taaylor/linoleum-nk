@@ -36,10 +36,4 @@ def collection_list(_: Request) -> Response:
 @api_view(["GET"])
 def collection_detail(_: Request, collection_id: int) -> Response:
     item = fetch_collection_by_id(collection_id)
-    if item is None:
-        return Response(
-            {"detail": "Collection not found."},
-            status=status.HTTP_404_NOT_FOUND,
-        )
-
     return Response(asdict(item), status=status.HTTP_200_OK)
