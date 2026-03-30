@@ -177,6 +177,7 @@ fetch_products_by_category_schema: OpenApiSchema = {
                                 allow_null=True,
                             ),
                             "price": serializers.CharField(),
+                            "metric_unit": serializers.CharField(),
                             "is_availability": serializers.BooleanField(),
                         },
                     )
@@ -214,7 +215,12 @@ fetch_product_by_id_schema: OpenApiSchema = {
                     allow_null=True,
                 ),
                 "price": serializers.CharField(),
+                "metric_unit": serializers.CharField(),
                 "is_availability": serializers.BooleanField(),
+                "tags": serializers.ListField(
+                    child=serializers.CharField(),
+                    allow_null=True,
+                ),
                 "category_id": serializers.IntegerField(),
                 "category_title": serializers.CharField(),
                 "collection_id": serializers.IntegerField(),
@@ -254,6 +260,7 @@ search_products_schema: OpenApiSchema = {
                                 allow_null=True,
                             ),
                             "price": serializers.CharField(),
+                            "metric_unit": serializers.CharField(),
                             "is_availability": serializers.BooleanField(),
                         },
                     )

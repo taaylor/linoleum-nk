@@ -13,6 +13,7 @@ from filetype.types.image import (
 )
 
 from app.enums import (
+    ProductMetricUnitEnum,
     StatusEnum,
     TagEnum,
 )
@@ -101,7 +102,7 @@ class Collection(TimestampMixin):
     short_description = models.CharField(max_length=100, blank=True, null=True)
     description = models.TextField(max_length=1000, blank=True, null=True)
     tags = ArrayField(
-        base_field=models.CharField(max_length=32, choices=enum_choices(TagEnum)),
+        base_field=models.CharField(max_length=128, choices=enum_choices(TagEnum)),
         null=True,
         blank=True,
     )
@@ -131,7 +132,7 @@ class Categories(TimestampMixin):
     title = models.CharField(max_length=255)
     description = models.TextField(max_length=1000, blank=True, null=True)
     tags = ArrayField(
-        base_field=models.CharField(max_length=32, choices=enum_choices(TagEnum)),
+        base_field=models.CharField(max_length=128, choices=enum_choices(TagEnum)),
         null=True,
         blank=True,
     )
@@ -177,6 +178,16 @@ class Product(TimestampMixin):
         max_length=16,
         choices=enum_choices(StatusEnum),
         default=StatusEnum.NOT_VISIBLE.value,
+    )
+    tags = ArrayField(
+        base_field=models.CharField(max_length=128, choices=enum_choices(TagEnum)),
+        null=True,
+        blank=True,
+    )
+    metric_unit = models.CharField(
+        max_length=8,
+        choices=enum_choices(ProductMetricUnitEnum),
+        default=ProductMetricUnitEnum.SQUARE_METER.value,
     )
 
     media = models.ForeignKey(

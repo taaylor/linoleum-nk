@@ -13,7 +13,7 @@ from django.db import transaction
 from faker import Faker
 from PIL import Image
 
-from app.enums import StatusEnum, TagEnum
+from app.enums import ProductMetricUnitEnum, StatusEnum, TagEnum
 from app.models import Categories, Collection, Media, Price, Product
 
 
@@ -127,6 +127,8 @@ class Command(BaseCommand):
                         description=fake.paragraph(nb_sentences=2),
                         is_availability=random.choice([True, True, True, False]),
                         status=StatusEnum.VISIBLE,
+                        tags=self._generate_tags(),
+                        metric_unit=self._generate_metric_unit(),
                         media=product_media,
                         price=price,
                         category=category,
@@ -160,3 +162,7 @@ class Command(BaseCommand):
     def _generate_price(self) -> Decimal:
         value = random.randint(400, 4500)
         return Decimal(f"{value}.00")
+
+    def _generate_metric_unit(self) -> str:
+        candidates = [unit.value for unit in ProductMetricUnitEnum]
+        return random.choice(candidates)

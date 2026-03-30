@@ -7,7 +7,7 @@ from django.contrib import admin
 from django.db.models import QuerySet
 from django.http import HttpRequest
 
-from app.enums import StatusEnum, TagEnum
+from app.enums import ProductMetricUnitEnum, StatusEnum, TagEnum
 from app.models import Categories, Collection, Media, Price, Product
 from app.utils import enum_choices
 
@@ -26,8 +26,8 @@ class TagArrayFilter(admin.SimpleListFilter):
     def queryset(
         self,
         _: HttpRequest,
-        queryset: QuerySet[Collection] | QuerySet[Categories],
-    ) -> QuerySet[Collection] | QuerySet[Categories]:
+        queryset: QuerySet[Collection] | QuerySet[Categories] | QuerySet[Product],
+    ) -> QuerySet[Collection] | QuerySet[Categories] | QuerySet[Product]:
         if self.value():
             return queryset.filter(tags__contains=[self.value()])
         return queryset
@@ -52,6 +52,7 @@ def make_not_visible(
 
 
 TAG_CHOICES = [(tag.value, tag.value) for tag in TagEnum]
+METRIC_UNIT_CHOICES = [(unit.value, unit.value) for unit in ProductMetricUnitEnum]
 
 
 class CollectionAdminForm(forms.ModelForm):
@@ -82,6 +83,29 @@ class CategoriesAdminForm(forms.ModelForm):
 
     class Meta:
         model = Categories
+        fields = "__all__"
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["tags"].initial = self.instance.tags or []
+
+    def clean_tags(self) -> list[str]:
+        return cast(list[str], self.cleaned_data.get("tags", []))
+
+
+class ProductAdminForm(forms.ModelForm):
+    tags = forms.MultipleChoiceField(
+        choices=TAG_CHOICES,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    metric_unit = forms.ChoiceField(
+        choices=METRIC_UNIT_CHOICES,
+        required=True,
+    )
+
+    class Meta:
+        model = Product
         fields = "__all__"
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -147,7 +171,15 @@ class ProductInline(admin.TabularInline):
     extra = 0
     show_change_link = True
     autocomplete_fields = ("price", "media")
-    fields = ("title", "status", "price", "media", "created_at", "updated_at")
+    fields = (
+        "title",
+        "status",
+        "metric_unit",
+        "price",
+        "media",
+        "created_at",
+        "updated_at",
+    )
     readonly_fields = ("created_at", "updated_at")
     ordering = ("-created_at",)
 
@@ -182,10 +214,12 @@ class CategoriesAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
+    form = ProductAdminForm
     list_display = (
         "id",
         "title",
         "status",
+        "metric_unit",
         "category",
         "price",
         "media",
@@ -199,7 +233,15 @@ class ProductAdmin(admin.ModelAdmin):
         "category__title",
         "price__description",
     )
-    list_filter = ("status", "category", "price", "created_at", "updated_at")
+    list_filter = (
+        "status",
+        "metric_unit",
+        TagArrayFilter,
+        "category",
+        "price",
+        "created_at",
+        "updated_at",
+    )
     autocomplete_fields = ("category", "price", "media")
     list_select_related = ("category", "price", "media")
     readonly_fields = ("created_at", "updated_at")
@@ -215,8 +257,10 @@ class ProductAdmin(admin.ModelAdmin):
                     "description",
                     "status",
                     "category",
+                    "metric_unit",
                     "price",
                     "media",
+                    "tags",
                 )
             },
         ),

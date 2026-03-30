@@ -52,6 +52,7 @@ class ProductSummaryDTO:
     title: str
     media: MediaDTO | None
     price: str
+    metric_unit: str
     is_availability: bool
 
 
@@ -62,7 +63,9 @@ class ProductDetailDTO:
     description: str | None
     media: MediaDTO | None
     price: str
+    metric_unit: str
     is_availability: bool
+    tags: Sequence[str] | None
     category_id: int
     category_title: str
     collection_id: int

@@ -24,6 +24,10 @@ body,
   min-height: 100%;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: 'Manrope', sans-serif;
   background: radial-gradient(1200px 600px at 20% -10%, #dff0ff 0%, var(--bg) 40%) no-repeat;
@@ -48,6 +52,10 @@ a {
 .container {
   width: min(1160px, calc(100vw - 40px));
   margin: 0 auto;
+}
+
+section[id] {
+  scroll-margin-top: 92px;
 }
 
 .topbar {
@@ -97,6 +105,18 @@ a {
 .phone {
   font-weight: 800;
   color: #1d46a1;
+}
+
+.header-social {
+  color: #1e4cad;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.header-social:hover {
+  color: #163a87;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .search-box {
@@ -207,9 +227,30 @@ a {
 .hero__bg {
   position: absolute;
   inset: 0;
+  background: linear-gradient(130deg, var(--hero-a), var(--hero-b));
+}
+
+.hero__bg-slide {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: 0;
+  transition: opacity 900ms ease;
+  transform: scale(1.02);
+}
+
+.hero__bg-slide.is-active {
+  opacity: 1;
+}
+
+.hero__bg-overlay {
+  position: absolute;
+  inset: 0;
   background:
-    radial-gradient(520px 280px at 15% 10%, #4ea9ff 0%, transparent 72%),
-    linear-gradient(130deg, var(--hero-a), var(--hero-b));
+    radial-gradient(520px 280px at 15% 10%, #4ea9ff4a 0%, transparent 72%),
+    linear-gradient(125deg, #0f2f78d6 10%, #0f2f7894 45%, #12243ac7 100%);
 }
 
 .hero__inner {
@@ -657,32 +698,80 @@ h1 {
 
 .product-card__body {
   padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 132px;
 }
 
 .product-card__body h3 {
   margin: 0;
   font-size: 18px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: calc(1.3em * 2);
+}
+
+.product-card__meta {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .product-card__price {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 18px;
   font-weight: 800;
   color: #1a4cc4;
+  white-space: nowrap;
 }
 
 .availability {
   margin: 8px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 14px;
   font-weight: 700;
+  color: #2d4f8a;
+}
+
+.availability__icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #8fb0e8;
+  background: #eef4ff;
+  color: #1f4cae;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 13px;
+  flex: 0 0 auto;
 }
 
 .availability--yes {
-  color: #1f8f4d;
+  color: #1f4cae;
 }
 
 .availability--no {
-  color: #c62828;
+  color: #3f5f99;
+}
+
+.availability--no .availability__icon {
+  border-color: #9bb7e8;
+  color: #3f5f99;
+  background: #f3f7ff;
+}
+
+.product-card__meta .availability {
+  margin: 0;
 }
 
 .product-card__cta {
@@ -729,11 +818,156 @@ h1 {
   gap: 10px;
 }
 
-.product-detail__price {
+.product-tabs {
+  display: grid;
+  gap: 10px;
+}
+
+.product-tabs__controls {
+  display: flex;
+  width: fit-content;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 12px;
+  padding: 4px;
+  background: transparent;
+}
+
+.product-tabs__btn {
+  border: 0;
+  border-bottom: 2px solid #9db7e666;
+  background: transparent;
+  color: #47679f;
+  font-family: inherit;
+  font-weight: 700;
+  min-height: 36px;
+  border-radius: 0;
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+.product-tabs__btn.is-active {
+  border-bottom-color: #1f4cae;
+  background: transparent;
+  color: #1f4cae;
+  box-shadow: none;
+}
+
+.product-tabs__viewport {
+  border: 1px solid #d2dff8;
+  border-radius: 12px;
+  background: #f9fbff;
+  overflow: hidden;
+}
+
+.product-tabs__track {
+  display: flex;
+  width: 200%;
+  transition: transform 320ms cubic-bezier(.2,.8,.2,1);
+}
+
+.product-tabs__pane {
+  width: 50%;
+  padding: 14px;
+  min-height: 260px;
+}
+
+.product-specs {
   margin: 0;
-  font-size: clamp(28px, 4vw, 36px);
+  padding: 0;
+  list-style: none;
+}
+
+.product-specs__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #d8e4f8;
+}
+
+.product-specs__item:last-child {
+  border-bottom: 0;
+}
+
+.product-specs__label {
+  font-size: 14px;
+  color: #4a6595;
+  font-weight: 600;
+}
+
+.product-specs__value {
+  font-size: 15px;
+  color: #1f355e;
   font-weight: 800;
-  color: #1a4cc4;
+}
+
+.product-specs .availability {
+  margin: 0;
+}
+
+.product-description-box {
+  height: 232px;
+  border: 1px solid #d2dff8;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 12px;
+  color: #2d4169;
+  line-height: 1.5;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.product-detail .collection-head__title {
+  font-size: clamp(22px, 3vw, 30px);
+}
+
+.product-effects {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.product-effects__item {
+  border: 1px solid #d3e1f8;
+  border-radius: 10px;
+  background: #f8fbff;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.product-effects__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #cfe0fb;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex: 0 0 auto;
+}
+
+.product-effects__text {
+  font-size: 13px;
+  font-weight: 700;
+  color: #314a75;
+  line-height: 1.3;
+}
+
+.product-detail__effects {
+  grid-column: 1 / -1;
+  margin-top: 4px;
 }
 
 .product-detail__cta {
@@ -872,6 +1106,14 @@ h1 {
   gap: 10px;
 }
 
+.cta__contact-btn {
+  min-height: 56px;
+  padding: 0 28px;
+  font-size: 17px;
+  font-weight: 800;
+  border-radius: 14px;
+}
+
 .footer {
   border-top: 1px solid #cfddf5;
   background: #e8f1ff;
@@ -931,7 +1173,8 @@ h1 {
   }
 
   .menu,
-  .phone {
+  .phone,
+  .header-social {
     display: none;
   }
 

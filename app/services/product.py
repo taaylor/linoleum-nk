@@ -78,6 +78,7 @@ def fetch_products_by_category_id(
             title=product.title,
             media=MediaDTO.from_model(product.media),
             price=str(product.price.price),
+            metric_unit=product.metric_unit,
             is_availability=product.is_availability,
         )
         for product in page_products
@@ -114,7 +115,9 @@ def fetch_product_by_id(product_id: int) -> ProductDetailDTO:
         description=product.description,
         media=MediaDTO.from_model(product.media),
         price=str(product.price.price),
+        metric_unit=product.metric_unit,
         is_availability=product.is_availability,
+        tags=product.tags,
         category_id=product.category_id,
         category_title=product.category.title,
         collection_id=product.category.collection_id,
@@ -148,6 +151,7 @@ def search_products(
             title=product.title,
             media=MediaDTO.from_model(product.media),
             price=str(product.price.price),
+            metric_unit=product.metric_unit,
             is_availability=product.is_availability,
         )
         for product in products

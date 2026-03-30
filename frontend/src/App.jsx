@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import heroImageOne from '../image/img1.webp';
+import heroImageTwo from '../image/img2.webp';
+import heroImageThree from '../image/img3.webp';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 const COLLECTIONS_API_URL = `${API_BASE_URL}/api/v1/collections/`;
@@ -18,11 +21,28 @@ const CATEGORY_PRODUCTS_CACHE_PREFIX = 'linoleum_category_products_v1_';
 const PRODUCT_DETAIL_CACHE_PREFIX = 'linoleum_product_detail_v1_';
 const CONTACT_PHONE = '+7 (900) 000-00-00';
 const CONTACT_EMAIL = 'info@linoleum-nk.ru';
+const VK_GROUP_URL = import.meta.env.VITE_VK_GROUP_URL ?? 'https://vk.com/linoleumnk';
+const TELEGRAM_URL = import.meta.env.VITE_TELEGRAM_URL ?? 'https://t.me/';
+const MAX_MESSENGER_URL = import.meta.env.VITE_MAX_MESSENGER_URL ?? 'https://max.ru/';
 const STORE_ADDRESS =
   'г. Нижнекамск, ул. Ахтубинская 5в, Центральный рынок, мебельный ряд, павильон №515';
 const YANDEX_MAP_URL = `https://yandex.ru/map-widget/v1/?z=16&text=${encodeURIComponent(
   STORE_ADDRESS
 )}`;
+const HERO_BACKGROUND_IMAGES = [heroImageOne, heroImageTwo, heroImageThree];
+const TAG_ICON_MAP = {
+  'Защитный лак Titan': '🛡️',
+  'Прочный': '💪',
+  'Повышенная износостойкость': '🧱',
+  'Подходит для теплых полов': '♨️',
+  'Защитный лак Extreme Protection': '🔰',
+  "Эффект 'Живая структура'": '🌿',
+  'Устойчивый к перепадам температур': '🌡️',
+  'Улучшенная тепло- и звукоизоляция': '🔇',
+  'Влагостойкий': '💧',
+  'Быстрая и простая укладка': '⚡',
+  'Лёгкий уход': '✨',
+};
 
 function formatImageUrl(url) {
   if (!url) return '';
@@ -241,11 +261,13 @@ export default function App() {
   const [productDetail, setProductDetail] = useState(null);
   const [productLoading, setProductLoading] = useState(false);
   const [productError, setProductError] = useState('');
+  const [productTab, setProductTab] = useState('specs');
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [heroSlide, setHeroSlide] = useState(0);
   const collectionsDragStartXRef = useRef(0);
   const collectionsDraggingRef = useRef(false);
   const collectionsMovedRef = useRef(false);
@@ -288,6 +310,20 @@ export default function App() {
     window.addEventListener('mousedown', onClickOutside);
     return () => window.removeEventListener('mousedown', onClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (
+      activeCollectionId !== null ||
+      activeProductId !== null ||
+      HERO_BACKGROUND_IMAGES.length <= 1
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setHeroSlide((prev) => (prev + 1) % HERO_BACKGROUND_IMAGES.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [activeCollectionId, activeProductId]);
 
   useEffect(() => {
     const normalized = searchQuery.trim();
@@ -576,6 +612,10 @@ export default function App() {
     return () => controller.abort();
   }, [activeProductId]);
 
+  useEffect(() => {
+    setProductTab('specs');
+  }, [activeProductId]);
+
   const cards = useMemo(
     () =>
       collections.map((item) => ({
@@ -782,7 +822,6 @@ export default function App() {
             linoleum-nk
           </button>
           <nav className="menu">
-            {!isCollectionPage && !isProductPage ? <a href="#catalog">Каталог</a> : null}
             {!isCollectionPage && !isProductPage ? <a href="#contacts">Контакты</a> : null}
           </nav>
           <div className="search-box" ref={searchBoxRef}>
@@ -827,8 +866,13 @@ export default function App() {
               </div>
             ) : null}
           </div>
-          <a className="phone" href="tel:+79000000000">
-            +7 (900) 000-00-00
+          <a
+            className="header-social"
+            href={VK_GROUP_URL}
+            rel="noreferrer"
+            target="_blank"
+          >
+            ВКонтакте
           </a>
         </div>
       </header>
@@ -836,7 +880,17 @@ export default function App() {
       {!isCollectionPage && !isProductPage ? (
         <main id="top">
           <section className="hero">
-            <div className="hero__bg" />
+            <div className="hero__bg">
+              {HERO_BACKGROUND_IMAGES.map((imageSrc, index) => (
+                <div
+                  aria-hidden="true"
+                  className={`hero__bg-slide ${index === heroSlide ? 'is-active' : ''}`}
+                  key={imageSrc}
+                  style={{ backgroundImage: `url(${imageSrc})` }}
+                />
+              ))}
+              <div aria-hidden="true" className="hero__bg-overlay" />
+            </div>
             <div className="container hero__inner">
               <p className="eyebrow">Напольные покрытия в Нижнекамске</p>
               <h1>Линолеум для дома, офиса и коммерческих пространств</h1>
@@ -847,9 +901,6 @@ export default function App() {
               <div className="hero__actions">
                 <a className="btn btn--primary" href="#catalog">
                   Смотреть коллекции
-                </a>
-                <a className="btn btn--ghost" href="#contacts">
-                  Получить консультацию
                 </a>
               </div>
             </div>
@@ -986,12 +1037,13 @@ export default function App() {
                 </p>
               </div>
               <div className="cta__actions">
-                <a className="btn btn--primary" href="tel:+79000000000">
-                  Позвонить
-                </a>
-                <a className="btn btn--ghost" href="mailto:info@linoleum-nk.ru">
-                  Написать на почту
-                </a>
+                <button
+                  className="btn btn--primary cta__contact-btn"
+                  onClick={openContactModal}
+                  type="button"
+                >
+                  Связаться с нами
+                </button>
               </div>
             </div>
           </section>
@@ -1192,16 +1244,23 @@ export default function App() {
                                     </div>
                                     <div className="product-card__body">
                                       <h3>{product.title}</h3>
-                                      <p
-                                        className={`availability ${
-                                          product.is_availability
-                                            ? 'availability--yes'
-                                            : 'availability--no'
-                                        }`}
-                                      >
-                                        {product.is_availability ? '✓ В наличии' : '✕ Нет в наличии'}
-                                      </p>
-                                      <p className="product-card__price">{product.price} ₽</p>
+                                      <div className="product-card__meta">
+                                        <p
+                                          className={`availability ${
+                                            product.is_availability
+                                              ? 'availability--yes'
+                                              : 'availability--no'
+                                          }`}
+                                        >
+                                          <span className="availability__icon" aria-hidden="true">
+                                            {product.is_availability ? '✓' : '⊘'}
+                                          </span>
+                                          <span>{product.is_availability ? 'В наличии' : 'Нет в наличии'}</span>
+                                        </p>
+                                        <p className="product-card__price">
+                                          {product.price} ₽ / {product.metric_unit || 'м²'}
+                                        </p>
+                                      </div>
                                     </div>
                                   </button>
                                 </article>
@@ -1278,30 +1337,98 @@ export default function App() {
                   </div>
                   <div className="product-detail__body">
                     <h1 className="collection-head__title">{productDetail.title}</h1>
-                    <p className="product-detail__price">{productDetail.price} ₽</p>
-                    <p className="collection-head__description">
-                      {productDetail.description || 'Описание товара отсутствует.'}
-                    </p>
-                  <p className="muted">
-                    Категория: {productDetail.category_title}
-                  </p>
-                  <p
-                    className={`availability ${
-                      productDetail.is_availability
-                        ? 'availability--yes'
-                        : 'availability--no'
-                    }`}
-                  >
-                    {productDetail.is_availability ? '✓ В наличии' : '✕ Нет в наличии'}
-                  </p>
-                  <button
-                    type="button"
+                    <div className="product-tabs">
+                      <div className="product-tabs__controls" role="tablist" aria-label="Информация о товаре">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={productTab === 'specs'}
+                          className={`product-tabs__btn ${productTab === 'specs' ? 'is-active' : ''}`}
+                          onClick={() => setProductTab('specs')}
+                        >
+                          Характеристики
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={productTab === 'description'}
+                          className={`product-tabs__btn ${productTab === 'description' ? 'is-active' : ''}`}
+                          onClick={() => setProductTab('description')}
+                        >
+                          Описание
+                        </button>
+                      </div>
+                      <div className="product-tabs__viewport">
+                        <div
+                          className="product-tabs__track"
+                          style={{
+                            transform:
+                              productTab === 'description'
+                                ? 'translateX(-50%)'
+                                : 'translateX(0%)',
+                          }}
+                        >
+                          <div className="product-tabs__pane">
+                            <ul className="product-specs">
+                              <li className="product-specs__item">
+                                <span className="product-specs__label">Цена</span>
+                                <span className="product-specs__value">{productDetail.price} ₽</span>
+                              </li>
+                              <li className="product-specs__item">
+                                <span className="product-specs__label">Цена за</span>
+                                <span className="product-specs__value">
+                                  {productDetail.metric_unit || 'м²'}
+                                </span>
+                              </li>
+                              <li className="product-specs__item">
+                                <span className="product-specs__label">Категория</span>
+                                <span className="product-specs__value">{productDetail.category_title}</span>
+                              </li>
+                              <li className="product-specs__item">
+                                <span className="product-specs__label">Наличие</span>
+                                <span
+                                  className={`availability ${
+                                    productDetail.is_availability
+                                      ? 'availability--yes'
+                                      : 'availability--no'
+                                  }`}
+                                >
+                                  <span className="availability__icon" aria-hidden="true">
+                                    {productDetail.is_availability ? '✓' : '⊘'}
+                                  </span>
+                                  <span>{productDetail.is_availability ? 'В наличии' : 'Нет в наличии'}</span>
+                                </span>
+                              </li>
+                            </ul>
+                          </div>
+                          <div className="product-tabs__pane">
+                            <div className="product-description-box">
+                              {(productDetail.description || 'Описание товара отсутствует.').slice(0, 1000)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
                       className="btn btn--primary product-detail__cta"
                       onClick={openContactModal}
                     >
                       Позвонить
                     </button>
                   </div>
+                  {Array.isArray(productDetail.tags) && productDetail.tags.length > 0 ? (
+                    <ul className="product-effects product-detail__effects">
+                      {productDetail.tags.map((tag) => (
+                        <li className="product-effects__item" key={tag}>
+                          <span className="product-effects__icon" aria-hidden="true">
+                            {TAG_ICON_MAP[tag] ?? '◉'}
+                          </span>
+                          <span className="product-effects__text">{tag}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </section>
 
                 <section className="store-map">
@@ -1351,6 +1478,22 @@ export default function App() {
               </a>
               <a className="btn contact-modal__mail" href={`mailto:${CONTACT_EMAIL}`}>
                 {CONTACT_EMAIL}
+              </a>
+              <a
+                className="btn contact-modal__mail"
+                href={MAX_MESSENGER_URL}
+                rel="noreferrer"
+                target="_blank"
+              >
+                MAX
+              </a>
+              <a
+                className="btn contact-modal__mail"
+                href={TELEGRAM_URL}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Telegram
               </a>
             </div>
           </div>
