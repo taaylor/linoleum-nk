@@ -33,7 +33,9 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    for host in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,0.0.0.0"
+    ).split(",")
     if host.strip()
 ]
 
@@ -136,8 +138,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = "/static/"
+STATIC_ROOT = Path(os.environ.get("DJANGO_STATIC_ROOT", BASE_DIR / "staticfiles"))
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "static" / "uploads"
+MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", BASE_DIR / "static" / "uploads"))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -236,6 +239,15 @@ CORS_ALLOWED_ORIGINS = [
         "http://127.0.0.1:5173,http://localhost:5173",
     ).split(",")
     if origin.strip()
+]
+
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    pattern.strip()
+    for pattern in os.environ.get(
+        "CORS_ALLOWED_ORIGIN_REGEXES",
+        r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    ).split(",")
+    if pattern.strip()
 ]
 
 CORS_ALLOW_CREDENTIALS = os.environ.get("CORS_ALLOW_CREDENTIALS", "True") == "True"

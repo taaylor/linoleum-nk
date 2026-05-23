@@ -75,8 +75,10 @@ class Media(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         old_file_name: str | None = None
+
         if self.pk:
             old_instance = Media.objects.filter(pk=self.pk).only("media").first()
+
             if old_instance and old_instance.media:
                 old_file_name = old_instance.media.name
 
@@ -88,9 +90,12 @@ class Media(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         file_name = self.media.name if self.media else ""
+
         result = cast(tuple[int, dict[str, int]], super().delete(*args, **kwargs))
+
         if file_name:
             self.media.storage.delete(file_name)
+
         return result
 
     def __str__(self) -> str:

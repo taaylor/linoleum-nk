@@ -15,6 +15,7 @@ const RETRY_ATTEMPTS = 4;
 const RETRY_BASE_DELAY_MS = 700;
 const RETRY_MAX_DELAY_MS = 2400;
 const MIN_ERROR_DELAY_MS = 6000;
+const MIN_SKELETON_MS = 500;
 const COLLECTION_DETAIL_CACHE_PREFIX = 'linoleum_collection_detail_v1_';
 const COLLECTION_CATEGORIES_CACHE_PREFIX = 'linoleum_collection_categories_v1_';
 const CATEGORY_PRODUCTS_CACHE_PREFIX = 'linoleum_category_products_v1_';
@@ -227,6 +228,17 @@ async function fetchProductsByCategory(categoryId, sort, signal) {
   return { items, total };
 }
 
+async function withMinDelay(work, minMs) {
+  const startedAt = Date.now();
+  const result = await work();
+  const elapsed = Date.now() - startedAt;
+  const remaining = Math.max(0, minMs - elapsed);
+  if (remaining > 0) {
+    await sleep(remaining);
+  }
+  return result;
+}
+
 function splitIntoChunks(items, chunkSize) {
   const chunks = [];
   for (let index = 0; index < items.length; index += chunkSize) {
@@ -267,6 +279,7 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [heroSlide, setHeroSlide] = useState(0);
   const collectionsDragStartXRef = useRef(0);
   const collectionsDraggingRef = useRef(false);
@@ -275,6 +288,7 @@ export default function App() {
   const categoryDraggingRef = useRef({});
   const categoryMovedRef = useRef({});
   const searchBoxRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   useEffect(() => {
     const onPopState = () => {
@@ -305,6 +319,7 @@ export default function App() {
       if (!searchBoxRef.current) return;
       if (!searchBoxRef.current.contains(event.target)) {
         setIsSearchOpen(false);
+        setIsMobileSearchOpen(false);
       }
     };
     window.addEventListener('mousedown', onClickOutside);
@@ -382,9 +397,9 @@ export default function App() {
     async function loadCollections() {
       try {
         if (!cached) setLoading(true);
-        const payload = await fetchJsonWithRetry(
-          COLLECTIONS_API_URL,
-          controller.signal
+        const payload = await withMinDelay(
+          () => fetchJsonWithRetry(COLLECTIONS_API_URL, controller.signal),
+          MIN_SKELETON_MS
         );
         const items = parseItems(payload);
         setCollections(items);
@@ -488,16 +503,20 @@ export default function App() {
           setDetailLoading(false);
         }
 
-        const [detailPayload, categoriesPayload] = await Promise.all([
-          fetchJsonWithRetry(
-            `${API_BASE_URL}/api/v1/collections/${activeCollectionId}/`,
-            controller.signal
-          ),
-          fetchJsonWithRetry(
-            `${API_BASE_URL}/api/v1/collections/${activeCollectionId}/categories/`,
-            controller.signal
-          ),
-        ]);
+        const [detailPayload, categoriesPayload] = await withMinDelay(
+          () =>
+            Promise.all([
+              fetchJsonWithRetry(
+                `${API_BASE_URL}/api/v1/collections/${activeCollectionId}/`,
+                controller.signal
+              ),
+              fetchJsonWithRetry(
+                `${API_BASE_URL}/api/v1/collections/${activeCollectionId}/categories/`,
+                controller.signal
+              ),
+            ]),
+          MIN_SKELETON_MS
+        );
         const categoryItems = parseItems(categoriesPayload);
 
         setCollectionDetail(detailPayload);
@@ -529,10 +548,14 @@ export default function App() {
             }));
 
             try {
-              const result = await fetchProductsByCategory(
-                category.id,
-                DEFAULT_SORT,
-                controller.signal
+              const result = await withMinDelay(
+                () =>
+                  fetchProductsByCategory(
+                    category.id,
+                    DEFAULT_SORT,
+                    controller.signal
+                  ),
+                MIN_SKELETON_MS
               );
               writeCache(
                 categoryProductsCacheKey(category.id, DEFAULT_SORT),
@@ -593,9 +616,13 @@ export default function App() {
           setProductLoading(false);
         }
 
-        const payload = await fetchJsonWithRetry(
-          `${API_BASE_URL}/api/v1/products/${activeProductId}/`,
-          controller.signal
+        const payload = await withMinDelay(
+          () =>
+            fetchJsonWithRetry(
+              `${API_BASE_URL}/api/v1/products/${activeProductId}/`,
+              controller.signal
+            ),
+          MIN_SKELETON_MS
         );
         setProductDetail(payload);
         writeCache(productDetailCacheKey(activeProductId), payload);
@@ -785,7 +812,10 @@ export default function App() {
     }));
 
     try {
-      const result = await fetchProductsByCategory(categoryId, nextSort);
+      const result = await withMinDelay(
+        () => fetchProductsByCategory(categoryId, nextSort),
+        MIN_SKELETON_MS
+      );
       writeCache(categoryProductsCacheKey(categoryId, nextSort), result);
       setCategoryProducts((prev) => ({
         ...prev,
@@ -809,10 +839,37 @@ export default function App() {
     }
   }
 
+  function handleSortToggle(categoryId) {
+    const currentSort = categorySorts[categoryId] ?? DEFAULT_SORT;
+    const nextSort = currentSort === 'price_desc' ? 'price_asc' : 'price_desc';
+    void handleSortChange(categoryId, nextSort);
+  }
+
   const isProductPage = activeProductId !== null;
   const isCollectionPage = activeCollectionId !== null && !isProductPage;
   const totalCollectionSlides =
     cards.length > 0 ? Math.ceil(cards.length / collectionsPerSlide) : 0;
+  const hasSearchDropdownContent =
+    searchLoading ||
+    searchResults.length > 0 ||
+    (searchQuery.trim().length >= 2 && searchResults.length === 0);
+  const showSearchDropdown = (isMobileSearchOpen || isSearchOpen) && hasSearchDropdownContent;
+  const showPageLoadingOverlay =
+    (isCollectionPage && detailLoading) ||
+    (isProductPage && productLoading) ||
+    (!isCollectionPage && !isProductPage && loading && cards.length > 0);
+
+  function toggleMobileSearch() {
+    const nextState = !isMobileSearchOpen;
+    setIsMobileSearchOpen(nextState);
+    if (!nextState) {
+      setIsSearchOpen(false);
+      return;
+    }
+    window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 0);
+  }
 
   return (
     <div className="page">
@@ -824,20 +881,31 @@ export default function App() {
           <nav className="menu">
             {!isCollectionPage && !isProductPage ? <a href="#contacts">Контакты</a> : null}
           </nav>
-          <div className="search-box" ref={searchBoxRef}>
+          <button
+            aria-label={isMobileSearchOpen ? 'Скрыть поиск' : 'Открыть поиск'}
+            className="search-mobile-toggle"
+            onClick={toggleMobileSearch}
+            type="button"
+          >
+            {isMobileSearchOpen ? '✕' : '⌕'}
+          </button>
+          <div className={`search-box ${isMobileSearchOpen ? 'search-box--mobile-open' : ''}`} ref={searchBoxRef}>
             <div className="search-box__input-wrap">
               <span className="search-box__icon">⌕</span>
               <input
+                ref={searchInputRef}
                 type="text"
                 placeholder="Поиск по товарам"
                 value={searchQuery}
                 onFocus={() => {
-                  if (searchResults.length > 0) setIsSearchOpen(true);
+                  if (searchResults.length > 0 || searchQuery.trim().length >= 2) {
+                    setIsSearchOpen(true);
+                  }
                 }}
                 onChange={(event) => setSearchQuery(event.target.value)}
               />
             </div>
-            {isSearchOpen ? (
+            {showSearchDropdown ? (
               <div className="search-dropdown">
                 {searchLoading ? <p className="muted">Поиск...</p> : null}
                 {!searchLoading && searchQuery.trim().length >= 2 && searchResults.length === 0 ? (
@@ -875,6 +943,17 @@ export default function App() {
             ВКонтакте
           </a>
         </div>
+        {isMobileSearchOpen ? (
+          <button
+            aria-label="Закрыть поиск"
+            className="search-mobile-backdrop skeleton"
+            onClick={() => {
+              setIsMobileSearchOpen(false);
+              setIsSearchOpen(false);
+            }}
+            type="button"
+          />
+        ) : null}
       </header>
 
       {!isCollectionPage && !isProductPage ? (
@@ -1022,7 +1101,7 @@ export default function App() {
               <ul className="features">
                 <li>Точный подбор под помещение и нагрузку</li>
                 <li>Прозрачные цены и понятные рекомендации</li>
-                <li>Быстрая логистика по городу и области</li>
+                <li>Быстрая логистика по городу</li>
               </ul>
             </div>
           </section>
@@ -1140,23 +1219,21 @@ export default function App() {
                       </p>
                     </div>
 
-                    <label className="sort-box">
+                    <div className="sort-box">
                       <span>Сортировка</span>
                       <div className="sort-box__control">
-                        <select
-                          value={currentSort}
-                          onChange={(event) =>
-                            handleSortChange(category.id, event.target.value)
-                          }
+                        <button
+                          type="button"
+                          className="sort-box__toggle"
+                          onClick={() => handleSortToggle(category.id)}
                         >
-                          <option value="price_desc">Цена: по убыванию</option>
-                          <option value="price_asc">Цена: по возрастанию</option>
-                        </select>
+                          Цена: {currentSort === 'price_desc' ? '↓' : '↑'}
+                        </button>
                         {showInlineLoader ? (
                           <span className="inline-spinner" aria-label="Загрузка" />
                         ) : null}
                       </div>
-                    </label>
+                    </div>
                   </div>
 
                   {productsPayload.error ? (
@@ -1202,6 +1279,11 @@ export default function App() {
                         onCategoryPointerUp(category.id, totalSlides)
                       }
                     >
+                      {showInlineLoader ? (
+                        <div className="category-loading-overlay" aria-hidden="true">
+                          <span className="loading-spinner loading-spinner--lg" />
+                        </div>
+                      ) : null}
                       <div
                         className="product-carousel__track"
                         style={{
@@ -1447,6 +1529,14 @@ export default function App() {
           </div>
         </main>
       )}
+
+      {showPageLoadingOverlay ? (
+        <div className="page-loading-overlay" aria-hidden="true">
+          <div className="page-loading-overlay__content">
+            <span className="loading-spinner loading-spinner--xl" />
+          </div>
+        </div>
+      ) : null}
 
       {contactModalOpen ? (
         <div

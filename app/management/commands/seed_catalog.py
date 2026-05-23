@@ -33,9 +33,9 @@ class Command(BaseCommand):
     )
 
     def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument("--collections", type=int, default=4)
-        parser.add_argument("--categories-per-collection", type=int, default=4)
-        parser.add_argument("--products-per-category", type=int, default=50)
+        parser.add_argument("--collections", type=int, default=3)
+        parser.add_argument("--categories-per-collection", type=int, default=2)
+        parser.add_argument("--products-per-category", type=int, default=10)
         parser.add_argument("--seed", type=int, default=42)
         parser.add_argument(
             "--clear-existing",

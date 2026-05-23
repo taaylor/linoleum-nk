@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 if TYPE_CHECKING:
     from app.models import Media
@@ -15,7 +15,7 @@ class MediaDTO:
     size: int
 
     @classmethod
-    def from_model(cls, media: "Media | None") -> "MediaDTO | None":
+    def from_model(cls, media: "Media | None") -> Self | None:
         if media is None:
             return None
         return cls(
