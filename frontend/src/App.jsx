@@ -1,7 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import heroImageOne from '../image/img1.webp';
-import heroImageTwo from '../image/img2.webp';
-import heroImageThree from '../image/img3.webp';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 const COLLECTIONS_API_URL = `${API_BASE_URL}/api/v1/collections/`;
@@ -30,7 +27,7 @@ const STORE_ADDRESS =
 const YANDEX_MAP_URL = `https://yandex.ru/map-widget/v1/?z=16&text=${encodeURIComponent(
   STORE_ADDRESS
 )}`;
-const HERO_BACKGROUND_IMAGES = [heroImageOne, heroImageTwo, heroImageThree];
+const HERO_BACKGROUND_IMAGES = ['/image/img1.webp', '/image/img2.webp', '/image/img3.webp'];
 const TAG_ICON_MAP = {
   'Защитный лак Titan': '🛡️',
   'Прочный': '💪',
