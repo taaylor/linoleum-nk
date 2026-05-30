@@ -1,0 +1,28 @@
+{$CADDY_HOST:localhost} {
+    encode zstd gzip
+    request_body {
+        max_size 50MB
+    }
+
+    handle_path /static/* {
+        root * /vol/static
+        file_server
+    }
+
+    handle_path /media/* {
+        root * /vol/media
+        file_server
+    }
+
+    handle /api/* {
+        reverse_proxy backend:8000
+    }
+
+    handle /admin-panel* {
+        reverse_proxy backend:8000
+    }
+
+    handle {
+        reverse_proxy frontend:80
+    }
+}
