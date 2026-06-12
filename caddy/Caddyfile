@@ -1,4 +1,15 @@
-{$CADDY_HOST:localhost} {
+{
+    servers {
+        timeouts {
+            read_header 5s
+            read_body 10s
+            write 30s
+            idle 1m
+        }
+    }
+}
+
+linoleumnk.ru {
     encode zstd gzip
     request_body {
         max_size 50MB
@@ -19,6 +30,14 @@
     }
 
     handle /admin-panel* {
+        reverse_proxy backend:8000
+    }
+
+    handle /robots.txt {
+        reverse_proxy backend:8000
+    }
+
+    handle /sitemap.xml {
         reverse_proxy backend:8000
     }
 

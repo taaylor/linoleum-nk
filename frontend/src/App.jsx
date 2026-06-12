@@ -41,6 +41,11 @@ const TAG_ICON_MAP = {
   'Быстрая и простая укладка': '⚡',
   'Лёгкий уход': '✨',
 };
+const DEFAULT_PAGE_TITLE = 'Линолеум-НК | Линолеум в Нижнекамске';
+const DEFAULT_PAGE_DESCRIPTION =
+  'Линолеум и напольные покрытия в Нижнекамске: коллекции, товары, цены и подбор под ваш объект.';
+const SITE_ORIGIN =
+  import.meta.env.VITE_SITE_ORIGIN ?? window.location.origin;
 
 function formatImageUrl(url) {
   if (!url) return '';
@@ -125,6 +130,68 @@ function getProductIdFromUrl() {
 function setPath(pathname) {
   const nextUrl = pathname;
   window.history.pushState({}, '', nextUrl);
+}
+
+function getCanonicalUrl(pathname = window.location.pathname) {
+  return `${SITE_ORIGIN}${pathname}`;
+}
+
+function getDescriptionFromText(value, fallback) {
+  const normalized = (value ?? '').trim();
+  if (!normalized) return fallback;
+  return normalized.length > 160 ? `${normalized.slice(0, 157).trimEnd()}...` : normalized;
+}
+
+function upsertMetaTag(selector, attributes) {
+  let element = document.head.querySelector(selector);
+  if (!element) {
+    element = document.createElement('meta');
+    document.head.appendChild(element);
+  }
+  for (const [name, value] of Object.entries(attributes)) {
+    element.setAttribute(name, value);
+  }
+  return element;
+}
+
+function updateDocumentMeta({ title, description, canonical, ogType = 'website' }) {
+  document.title = title;
+  upsertMetaTag('meta[name="description"]', {
+    name: 'description',
+    content: description,
+  });
+  upsertMetaTag('meta[name="robots"]', {
+    name: 'robots',
+    content: 'index,follow',
+  });
+  upsertMetaTag('link[rel="canonical"]', {
+    rel: 'canonical',
+    href: canonical,
+  });
+  upsertMetaTag('meta[property="og:site_name"]', {
+    property: 'og:site_name',
+    content: 'Линолеум-НК',
+  });
+  upsertMetaTag('meta[property="og:title"]', {
+    property: 'og:title',
+    content: title,
+  });
+  upsertMetaTag('meta[property="og:description"]', {
+    property: 'og:description',
+    content: description,
+  });
+  upsertMetaTag('meta[property="og:type"]', {
+    property: 'og:type',
+    content: ogType,
+  });
+  upsertMetaTag('meta[property="og:url"]', {
+    property: 'og:url',
+    content: canonical,
+  });
+  upsertMetaTag('meta[name="twitter:card"]', {
+    name: 'twitter:card',
+    content: 'summary_large_image',
+  });
 }
 
 const MAIN_SKELETON_COUNT = 6;
@@ -640,6 +707,118 @@ export default function App() {
     setProductTab('specs');
   }, [activeProductId]);
 
+  useEffect(() => {
+    document.documentElement.classList.add('js-enabled');
+
+    const revealed = new WeakSet();
+
+    if (!('IntersectionObserver' in window)) {
+      document.querySelectorAll('[data-reveal]').forEach((element) => {
+        element.classList.add('is-visible');
+      });
+      return undefined;
+    }
+
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting || revealed.has(entry.target)) continue;
+          revealed.add(entry.target);
+          entry.target.classList.add('is-visible');
+          revealObserver.unobserve(entry.target);
+        }
+      },
+      {
+        threshold: 0.14,
+        rootMargin: '0px 0px -8% 0px',
+      }
+    );
+
+    const observeCandidate = (node) => {
+      if (!(node instanceof Element)) return;
+      if (node.matches('[data-reveal]')) revealObserver.observe(node);
+      node.querySelectorAll('[data-reveal]').forEach((element) => {
+        revealObserver.observe(element);
+      });
+    };
+
+    document.querySelectorAll('[data-reveal]').forEach(observeCandidate);
+
+    const mutationObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        mutation.addedNodes.forEach(observeCandidate);
+      }
+    });
+
+    mutationObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+
+    return () => {
+      revealObserver.disconnect();
+      mutationObserver.disconnect();
+    };
+  }, []);
+
+  const isProductPage = activeProductId !== null;
+  const isCollectionPage = activeCollectionId !== null && !isProductPage;
+
+  useEffect(() => {
+    if (isProductPage) {
+      const title = productDetail
+        ? `${productDetail.title} | Линолеум-НК`
+        : 'Товар | Линолеум-НК';
+      const description = productDetail
+        ? getDescriptionFromText(
+            productDetail.description,
+            `${productDetail.title} - цена ${productDetail.price} ₽, ${productDetail.metric_unit || 'м²'}.`
+          )
+        : DEFAULT_PAGE_DESCRIPTION;
+      updateDocumentMeta({
+        title,
+        description,
+        canonical: getCanonicalUrl(),
+        ogType: 'product',
+      });
+      return;
+    }
+
+    if (isCollectionPage) {
+      const title = collectionDetail
+        ? `${collectionDetail.title} | Коллекция линолеума`
+        : 'Коллекция | Линолеум-НК';
+      const description = collectionDetail
+        ? getDescriptionFromText(
+            collectionDetail.description,
+            collectionDetail.short_description ||
+              `${collectionDetail.title} - коллекция линолеума и напольных покрытий.`
+          )
+        : DEFAULT_PAGE_DESCRIPTION;
+      updateDocumentMeta({
+        title,
+        description,
+        canonical: getCanonicalUrl(),
+        ogType: 'article',
+      });
+      return;
+    }
+
+    updateDocumentMeta({
+      title: DEFAULT_PAGE_TITLE,
+      description: DEFAULT_PAGE_DESCRIPTION,
+      canonical: getCanonicalUrl('/'),
+      ogType: 'website',
+    });
+  }, [
+    activeCollectionId,
+    activeProductId,
+    collectionDetail,
+    isCollectionPage,
+    isProductPage,
+    productDetail,
+  ]);
+
   const cards = useMemo(
     () =>
       collections.map((item) => ({
@@ -842,8 +1021,6 @@ export default function App() {
     void handleSortChange(categoryId, nextSort);
   }
 
-  const isProductPage = activeProductId !== null;
-  const isCollectionPage = activeCollectionId !== null && !isProductPage;
   const totalCollectionSlides =
     cards.length > 0 ? Math.ceil(cards.length / collectionsPerSlide) : 0;
   const hasSearchDropdownContent =
@@ -967,7 +1144,7 @@ export default function App() {
               ))}
               <div aria-hidden="true" className="hero__bg-overlay" />
             </div>
-            <div className="container hero__inner">
+            <div className="container hero__inner" data-reveal>
               <p className="eyebrow">Напольные покрытия в Нижнекамске</p>
               <h1>Линолеум для дома, офиса и коммерческих пространств</h1>
               <p className="hero__text">
@@ -982,7 +1159,7 @@ export default function App() {
             </div>
           </section>
 
-          <section className="section" id="catalog">
+          <section className="section" id="catalog" data-reveal>
             <div className="container">
               <div className="section__head">
                 <h2>Коллекции</h2>
@@ -1005,6 +1182,7 @@ export default function App() {
                   ? Array.from({ length: collectionsPerSlide }).map((_, index) => (
                       <article
                         className="card collections-carousel__item"
+                        data-reveal
                         key={`main-skeleton-${index}`}
                         style={{ '--collections-per-slide': collectionsPerSlide }}
                       >
@@ -1032,8 +1210,12 @@ export default function App() {
                     {cards.map((card) => (
                       <article
                         className="card card--interactive collections-carousel__item"
+                        data-reveal
                         key={card.id}
-                        style={{ '--collections-per-slide': collectionsPerSlide }}
+                        style={{
+                          '--collections-per-slide': collectionsPerSlide,
+                          '--reveal-delay': `${Math.min(240, card.id % 6 * 70)}ms`,
+                        }}
                       >
                         <button
                           className="card__action-area"
@@ -1086,7 +1268,7 @@ export default function App() {
             </div>
           </section>
 
-          <section className="section section--contrast" id="about">
+          <section className="section section--contrast" id="about" data-reveal>
             <div className="container split">
               <div>
                 <h2>Почему выбирают нас</h2>
@@ -1103,7 +1285,7 @@ export default function App() {
             </div>
           </section>
 
-          <section className="section section--cta" id="contacts">
+          <section className="section section--cta" id="contacts" data-reveal>
             <div className="container cta">
               <div>
                 <h2>Нужен расчет и подбор линолеума?</h2>
@@ -1126,7 +1308,7 @@ export default function App() {
         </main>
       ) : isCollectionPage ? (
         <main className="section">
-          <div className="container collection-page">
+          <div className="container collection-page" data-reveal>
             <button className="back-link" onClick={closeCollectionPage} type="button">
               ← Назад к коллекциям
             </button>
@@ -1135,7 +1317,7 @@ export default function App() {
 
             {detailLoading && !collectionDetail ? (
               <>
-                <section className="collection-head">
+                <section className="collection-head" data-reveal>
                   <div className="skeleton skeleton-line skeleton-line--head" />
                   <div className="skeleton skeleton-line skeleton-line--text" />
                   <div className="skeleton skeleton-line skeleton-line--text-short" />
@@ -1167,7 +1349,7 @@ export default function App() {
             ) : null}
 
             {collectionDetail ? (
-              <section className="collection-head">
+                <section className="collection-head" data-reveal>
                 <h1 className="collection-head__title">{collectionDetail.title}</h1>
                 <p className="collection-head__description">
                   {collectionDetail.description || 'Описание коллекции отсутствует.'}
@@ -1201,7 +1383,7 @@ export default function App() {
               const dragOffset = categoryDragOffsets[category.id] ?? 0;
 
               return (
-                <section className="category-block" key={category.id}>
+                <section className="category-block" key={category.id} data-reveal>
                   <div className="category-block__head">
                     <div>
                       <h2>{category.title}</h2>
@@ -1249,6 +1431,7 @@ export default function App() {
                           <article
                             className="product-card"
                             key={`product-skeleton-live-${category.id}-${index}`}
+                            data-reveal
                           >
                             <div className="product-card__media skeleton" />
                             <div className="product-card__body">
@@ -1297,10 +1480,17 @@ export default function App() {
                             key={`category-${category.id}-page-${pageIndex}`}
                           >
                             <div className="products-grid">
-                              {pageItems.map((product) => (
+                              {pageItems.map((product, productIndex) => (
                                 <article
                                   className="product-card product-card--interactive"
                                   key={product.id}
+                                  data-reveal
+                                  style={{
+                                    '--reveal-delay': `${Math.min(
+                                      240,
+                                      (pageIndex * PRODUCTS_SLIDE_SIZE + productIndex) * 55
+                                    )}ms`,
+                                  }}
                                 >
                                   <button
                                     type="button"
@@ -1382,7 +1572,7 @@ export default function App() {
         </main>
       ) : (
         <main className="section">
-          <div className="container collection-page">
+          <div className="container collection-page" data-reveal>
             <button className="back-link" onClick={closeProductPage} type="button">
               ← Назад к коллекции
             </button>
@@ -1390,7 +1580,7 @@ export default function App() {
             {productError ? <p className="muted">{productError}</p> : null}
 
             {productLoading && !productDetail ? (
-              <section className="product-detail">
+              <section className="product-detail" data-reveal>
                 <div className="product-detail__media skeleton" />
                 <div>
                   <div className="skeleton skeleton-line skeleton-line--head" />
@@ -1402,7 +1592,7 @@ export default function App() {
 
             {productDetail ? (
               <>
-                <section className="product-detail">
+                <section className="product-detail" data-reveal>
                   <div className="product-detail__media">
                     {productDetail.media?.url ? (
                       <img
@@ -1510,7 +1700,7 @@ export default function App() {
                   ) : null}
                 </section>
 
-                <section className="store-map">
+                <section className="store-map" data-reveal>
                   <h2>Как нас найти</h2>
                   <p className="muted">{STORE_ADDRESS}</p>
                   <div className="store-map__frame">
