@@ -162,7 +162,7 @@ UNFOLD = {
                 "title": "Каталог",
                 "items": [
                     {
-                        "title": "Коллекции",
+                        "title": "Каталог",
                         "icon": "view_in_ar",
                         "link": "/admin-panel/app/collection/",
                     },

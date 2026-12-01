@@ -127,7 +127,7 @@ class Collection(TimestampMixin):
     class Meta:
         db_table = "collections"
         verbose_name = "Коллекция"
-        verbose_name_plural = "Коллекции"
+        verbose_name_plural = "Каталог"
 
     def __str__(self) -> str:
         return f"{self.title} | статус: {self.status}"
