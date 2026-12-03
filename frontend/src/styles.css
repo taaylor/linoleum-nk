@@ -1387,6 +1387,10 @@ html.js-enabled [data-reveal].is-visible {
 
 .product-list-item__action {
   height: 100%;
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
   padding: 0;
   border: 0;
   background: transparent;

@@ -50,6 +50,7 @@ class CategoryDTO:
 class ProductSummaryDTO:
     id: int
     title: str
+    description: str | None
     media: MediaDTO | None
     price: str
     metric_unit: str

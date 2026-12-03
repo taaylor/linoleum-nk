@@ -1358,7 +1358,10 @@ export default function App() {
                       <div className="product-list-item__body">
                         <h2>{product.title}</h2>
                         <p className="product-list-item__description">
-                          {truncateText(product.description || '', 240)}
+                          {truncateText(
+                            product.description || 'Описание товара отсутствует.',
+                            240
+                          )}
                         </p>
                         <div className="product-card__meta">
                           <p

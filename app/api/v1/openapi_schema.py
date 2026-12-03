@@ -165,6 +165,7 @@ fetch_products_by_category_schema: OpenApiSchema = {
                         fields={
                             "id": serializers.IntegerField(),
                             "title": serializers.CharField(),
+                            "description": serializers.CharField(allow_null=True),
                             "media": inline_serializer(
                                 name="ProductByCategoryMedia",
                                 fields={
@@ -248,6 +249,7 @@ search_products_schema: OpenApiSchema = {
                         fields={
                             "id": serializers.IntegerField(),
                             "title": serializers.CharField(),
+                            "description": serializers.CharField(allow_null=True),
                             "media": inline_serializer(
                                 name="ProductSearchMedia",
                                 fields={

@@ -76,6 +76,7 @@ def fetch_products_by_category_id(
         ProductSummaryDTO(
             id=product.id,
             title=product.title,
+            description=product.description,
             media=MediaDTO.from_model(product.media),
             price=str(product.price.price),
             metric_unit=product.metric_unit,
@@ -149,6 +150,7 @@ def search_products(
         ProductSummaryDTO(
             id=product.id,
             title=product.title,
+            description=product.description,
             media=MediaDTO.from_model(product.media),
             price=str(product.price.price),
             metric_unit=product.metric_unit,
