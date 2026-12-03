@@ -6,18 +6,25 @@ from app.dto.models import (
     CategoryDTO,
     MediaDTO,
 )
+from app.enums import StatusEnum
 from app.models import Categories, Collection
 
 
 def fetch_categories_by_collection_id(
     collection_id: int,
 ) -> Iterator[CategoryDTO]:
-    if not Collection.objects.filter(id=collection_id).exists():
+    if not Collection.objects.filter(
+        id=collection_id,
+        status=StatusEnum.VISIBLE,
+    ).exists():
         raise NotFound("Collection not found.")
 
     categories = (
         Categories.objects.select_related("media")
-        .filter(collection_id=collection_id)
+        .filter(
+            collection_id=collection_id,
+            status=StatusEnum.VISIBLE,
+        )
         .order_by("-id")
     )
 
