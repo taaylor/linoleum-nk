@@ -35,7 +35,8 @@ def fetch_collection_by_id(collection_id: int) -> CollectionDetailDTO:
         raise NotFound("Collection not found.")
 
     categories = Categories.objects.select_related("media").filter(
-        collection_id=collection.id
+        collection_id=collection.id,
+        status=StatusEnum.VISIBLE,
     )
 
     categories_payload = [
