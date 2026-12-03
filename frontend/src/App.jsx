@@ -7,7 +7,6 @@ const COLLECTIONS_CACHE_TTL_MS = 5 * 60 * 1000;
 const COLLECTION_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_SORT = 'price_desc';
 const PRODUCT_PAGE_SIZE = 100;
-const PRODUCTS_SLIDE_SIZE = 8;
 const RETRY_ATTEMPTS = 4;
 const RETRY_BASE_DELAY_MS = 700;
 const RETRY_MAX_DELAY_MS = 2400;
@@ -17,11 +16,9 @@ const COLLECTION_DETAIL_CACHE_PREFIX = 'linoleum_collection_detail_v1_';
 const COLLECTION_CATEGORIES_CACHE_PREFIX = 'linoleum_collection_categories_v1_';
 const CATEGORY_PRODUCTS_CACHE_PREFIX = 'linoleum_category_products_v1_';
 const PRODUCT_DETAIL_CACHE_PREFIX = 'linoleum_product_detail_v1_';
-const CONTACT_PHONE = '+7 (900) 000-00-00';
-const CONTACT_EMAIL = 'info@linoleum-nk.ru';
+const CONTACT_PHONES = ['+79178527248', '+79178546819'];
+const CONTACT_EMAIL = 'linoleum-nk@mail.ru';
 const VK_GROUP_URL = import.meta.env.VITE_VK_GROUP_URL ?? 'https://vk.com/linoleumnk';
-const TELEGRAM_URL = import.meta.env.VITE_TELEGRAM_URL ?? 'https://t.me/';
-const MAX_MESSENGER_URL = import.meta.env.VITE_MAX_MESSENGER_URL ?? 'https://max.ru/';
 const STORE_ADDRESS =
   'г. Нижнекамск, ул. Ахтубинская 5в, Центральный рынок, мебельный ряд, павильон №515';
 const YANDEX_MAP_URL = `https://yandex.ru/map-widget/v1/?z=16&text=${encodeURIComponent(
@@ -114,7 +111,18 @@ function truncateText(value, maxLength) {
 }
 
 function getCollectionIdFromUrl() {
-  const match = window.location.pathname.match(/^\/catalog\/(\d+)\/?$/);
+  const match = window.location.pathname.match(
+    /^\/catalog\/(\d+)(?:\/category\/\d+)?\/?$/
+  );
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function getCategoryIdFromUrl() {
+  const match = window.location.pathname.match(
+    /^\/catalog\/\d+\/category\/(\d+)\/?$/
+  );
   if (!match) return null;
   const value = Number(match[1]);
   return Number.isInteger(value) && value > 0 ? value : null;
@@ -127,8 +135,12 @@ function getProductIdFromUrl() {
   return Number.isInteger(value) && value > 0 ? value : null;
 }
 
-function setPath(pathname) {
+function setPath(pathname, replace = false) {
   const nextUrl = pathname;
+  if (replace) {
+    window.history.replaceState({}, '', nextUrl);
+    return;
+  }
   window.history.pushState({}, '', nextUrl);
 }
 
@@ -194,14 +206,8 @@ function updateDocumentMeta({ title, description, canonical, ogType = 'website' 
   });
 }
 
-const MAIN_SKELETON_COUNT = 6;
+const MAIN_SKELETON_COUNT = 4;
 const PRODUCT_SKELETON_COUNT = 4;
-
-function getCollectionsPerSlide() {
-  if (window.innerWidth < 700) return 1;
-  if (window.innerWidth < 980) return 2;
-  return 4;
-}
 
 function sleep(ms, signal) {
   if (ms <= 0) return Promise.resolve();
@@ -303,37 +309,25 @@ async function withMinDelay(work, minMs) {
   return result;
 }
 
-function splitIntoChunks(items, chunkSize) {
-  const chunks = [];
-  for (let index = 0; index < items.length; index += chunkSize) {
-    chunks.push(items.slice(index, index + chunkSize));
-  }
-  return chunks;
-}
-
 export default function App() {
   const [activeCollectionId, setActiveCollectionId] = useState(
     getCollectionIdFromUrl()
   );
+  const [activeCategoryId, setActiveCategoryId] = useState(
+    getCategoryIdFromUrl()
+  );
   const [activeProductId, setActiveProductId] = useState(getProductIdFromUrl());
+  const [productReturnPath, setProductReturnPath] = useState(null);
 
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [collectionsSlide, setCollectionsSlide] = useState(0);
-  const [collectionsPerSlide, setCollectionsPerSlide] = useState(
-    getCollectionsPerSlide()
-  );
-  const [collectionsDragOffset, setCollectionsDragOffset] = useState(0);
-
   const [collectionDetail, setCollectionDetail] = useState(null);
   const [categories, setCategories] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [categorySorts, setCategorySorts] = useState({});
   const [categoryProducts, setCategoryProducts] = useState({});
-  const [categorySlides, setCategorySlides] = useState({});
-  const [categoryDragOffsets, setCategoryDragOffsets] = useState({});
   const [productDetail, setProductDetail] = useState(null);
   const [productLoading, setProductLoading] = useState(false);
   const [productError, setProductError] = useState('');
@@ -345,28 +339,33 @@ export default function App() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [heroSlide, setHeroSlide] = useState(0);
-  const collectionsDragStartXRef = useRef(0);
-  const collectionsDraggingRef = useRef(false);
-  const collectionsMovedRef = useRef(false);
-  const categoryDragStartXRef = useRef({});
-  const categoryDraggingRef = useRef({});
-  const categoryMovedRef = useRef({});
   const searchBoxRef = useRef(null);
   const searchInputRef = useRef(null);
+
+  const activeCategory = categories.find(
+    (category) => category.id === activeCategoryId
+  );
+  const activeCategorySort = categorySorts[activeCategoryId] ?? DEFAULT_SORT;
+  const activeCategoryProducts = categoryProducts[activeCategoryId] ?? {
+    items: [],
+    total: 0,
+    loading: true,
+    error: '',
+  };
+  const isProductPage = activeProductId !== null;
+  const isCategoryProductsPage = activeCategoryId !== null && !isProductPage;
+  const isCollectionPage =
+    activeCollectionId !== null && !isCategoryProductsPage && !isProductPage;
 
   useEffect(() => {
     const onPopState = () => {
       setActiveCollectionId(getCollectionIdFromUrl());
+      setActiveCategoryId(getCategoryIdFromUrl());
       setActiveProductId(getProductIdFromUrl());
+      setProductReturnPath(null);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  useEffect(() => {
-    const onResize = () => setCollectionsPerSlide(getCollectionsPerSlide());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
   }, []);
 
   useEffect(() => {
@@ -470,7 +469,7 @@ export default function App() {
         writeCollectionsCache(items);
       } catch (err) {
         if (err?.name !== 'AbortError') {
-          setError('Не удалось загрузить коллекции.');
+          setError('Не удалось загрузить каталог.');
         }
       } finally {
         setLoading(false);
@@ -496,8 +495,6 @@ export default function App() {
         setCategories([]);
         setCategorySorts({});
         setCategoryProducts({});
-        setCategorySlides({});
-        setCategoryDragOffsets({});
 
         const cachedDetail = readCache(
           collectionDetailCacheKey(activeCollectionId),
@@ -519,51 +516,6 @@ export default function App() {
             cachedCategories.map((category) => [category.id, DEFAULT_SORT])
           );
           setCategorySorts(cachedSorts);
-          setCategoryProducts(
-            Object.fromEntries(
-              cachedCategories.map((category) => {
-                const cachedProducts = readCache(
-                  categoryProductsCacheKey(category.id, DEFAULT_SORT),
-                  COLLECTION_PAGE_CACHE_TTL_MS
-                );
-                if (cachedProducts) {
-                  return [
-                    category.id,
-                    {
-                      items: Array.isArray(cachedProducts.items)
-                        ? cachedProducts.items
-                        : [],
-                      total:
-                        typeof cachedProducts.total === 'number'
-                          ? cachedProducts.total
-                          : 0,
-                      loading: false,
-                      error: '',
-                    },
-                  ];
-                }
-                return [
-                  category.id,
-                  {
-                    items: [],
-                    total: 0,
-                    loading: true,
-                    error: '',
-                  },
-                ];
-              })
-            )
-          );
-          setCategorySlides(
-            Object.fromEntries(
-              cachedCategories.map((category) => [category.id, 0])
-            )
-          );
-          setCategoryDragOffsets(
-            Object.fromEntries(
-              cachedCategories.map((category) => [category.id, 0])
-            )
-          );
           setDetailLoading(false);
         }
 
@@ -592,62 +544,6 @@ export default function App() {
           categoryItems.map((category) => [category.id, DEFAULT_SORT])
         );
         setCategorySorts(initialSorts);
-        setCategorySlides(
-          Object.fromEntries(categoryItems.map((category) => [category.id, 0]))
-        );
-        setCategoryDragOffsets(
-          Object.fromEntries(categoryItems.map((category) => [category.id, 0]))
-        );
-
-        await Promise.all(
-          categoryItems.map(async (category) => {
-            setCategoryProducts((prev) => ({
-              ...prev,
-              [category.id]: {
-                items: [],
-                total: 0,
-                loading: true,
-                error: '',
-              },
-            }));
-
-            try {
-              const result = await withMinDelay(
-                () =>
-                  fetchProductsByCategory(
-                    category.id,
-                    DEFAULT_SORT,
-                    controller.signal
-                  ),
-                MIN_SKELETON_MS
-              );
-              writeCache(
-                categoryProductsCacheKey(category.id, DEFAULT_SORT),
-                result
-              );
-              setCategoryProducts((prev) => ({
-                ...prev,
-                [category.id]: {
-                  items: result.items,
-                  total: result.total,
-                  loading: false,
-                  error: '',
-                },
-              }));
-            } catch (innerErr) {
-              if (innerErr?.name === 'AbortError') return;
-              setCategoryProducts((prev) => ({
-                ...prev,
-                [category.id]: {
-                  items: [],
-                  total: 0,
-                  loading: false,
-                  error: 'Не удалось загрузить товары категории.',
-                },
-              }));
-            }
-          })
-        );
       } catch (err) {
         if (err?.name !== 'AbortError') {
           setDetailError('Не удалось загрузить коллекцию.');
@@ -660,6 +556,72 @@ export default function App() {
     loadCollectionPage();
     return () => controller.abort();
   }, [activeCollectionId]);
+
+  useEffect(() => {
+    if (activeCategoryId === null) return;
+
+    const controller = new AbortController();
+    const sort = categorySorts[activeCategoryId] ?? DEFAULT_SORT;
+
+    async function loadCategoryProducts() {
+      const cached = readCache(
+        categoryProductsCacheKey(activeCategoryId, sort),
+        COLLECTION_PAGE_CACHE_TTL_MS
+      );
+      if (cached) {
+        setCategoryProducts((prev) => ({
+          ...prev,
+          [activeCategoryId]: {
+            items: Array.isArray(cached.items) ? cached.items : [],
+            total: typeof cached.total === 'number' ? cached.total : 0,
+            loading: false,
+            error: '',
+          },
+        }));
+      } else {
+        setCategoryProducts((prev) => ({
+          ...prev,
+          [activeCategoryId]: {
+            items: [],
+            total: 0,
+            loading: true,
+            error: '',
+          },
+        }));
+      }
+
+      try {
+        const result = await withMinDelay(
+          () => fetchProductsByCategory(activeCategoryId, sort, controller.signal),
+          MIN_SKELETON_MS
+        );
+        writeCache(categoryProductsCacheKey(activeCategoryId, sort), result);
+        setCategoryProducts((prev) => ({
+          ...prev,
+          [activeCategoryId]: {
+            items: result.items,
+            total: result.total,
+            loading: false,
+            error: '',
+          },
+        }));
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        setCategoryProducts((prev) => ({
+          ...prev,
+          [activeCategoryId]: {
+            items: [],
+            total: 0,
+            loading: false,
+            error: 'Не удалось загрузить товары категории.',
+          },
+        }));
+      }
+    }
+
+    loadCategoryProducts();
+    return () => controller.abort();
+  }, [activeCategoryId]);
 
   useEffect(() => {
     if (activeProductId === null) return;
@@ -761,9 +723,6 @@ export default function App() {
     };
   }, []);
 
-  const isProductPage = activeProductId !== null;
-  const isCollectionPage = activeCollectionId !== null && !isProductPage;
-
   useEffect(() => {
     if (isProductPage) {
       const title = productDetail
@@ -780,6 +739,25 @@ export default function App() {
         description,
         canonical: getCanonicalUrl(),
         ogType: 'product',
+      });
+      return;
+    }
+
+    if (isCategoryProductsPage) {
+      const title = activeCategory
+        ? `${activeCategory.title} | Товары категории`
+        : 'Товары категории | Линолеум-НК';
+      const description = activeCategory
+        ? getDescriptionFromText(
+            activeCategory.description,
+            `Товары из категории ${activeCategory.title}.`
+          )
+        : DEFAULT_PAGE_DESCRIPTION;
+      updateDocumentMeta({
+        title,
+        description,
+        canonical: getCanonicalUrl(),
+        ogType: 'website',
       });
       return;
     }
@@ -813,6 +791,8 @@ export default function App() {
   }, [
     activeCollectionId,
     activeProductId,
+    activeCategory,
+    isCategoryProductsPage,
     collectionDetail,
     isCollectionPage,
     isProductPage,
@@ -835,27 +815,46 @@ export default function App() {
     [collections]
   );
 
-  useEffect(() => {
-    setCollectionsSlide(0);
-  }, [collectionsPerSlide, cards.length]);
-
   function openCollection(collectionId) {
     setPath(`/catalog/${collectionId}/`);
     setActiveCollectionId(collectionId);
+    setActiveCategoryId(null);
     setActiveProductId(null);
+    setProductReturnPath(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openCategory(collectionId, categoryId) {
+    setPath(`/catalog/${collectionId}/category/${categoryId}/`);
+    setActiveCollectionId(collectionId);
+    setActiveCategoryId(categoryId);
+    setActiveProductId(null);
+    setProductReturnPath(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function closeCategoryProductsPage() {
+    setPath(`/catalog/${activeCollectionId}/`, true);
+    setActiveCategoryId(null);
+    setActiveProductId(null);
+    setProductReturnPath(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function closeCollectionPage() {
     setPath('/');
     setActiveCollectionId(null);
+    setActiveCategoryId(null);
     setActiveProductId(null);
+    setProductReturnPath(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function openProduct(productId) {
+    setProductReturnPath(window.location.pathname);
     setPath(`/product/${productId}/`);
     setActiveCollectionId(null);
+    setActiveCategoryId(null);
     setActiveProductId(productId);
     setIsSearchOpen(false);
     setSearchQuery('');
@@ -864,6 +863,10 @@ export default function App() {
   }
 
   function closeProductPage() {
+    if (productReturnPath) {
+      window.history.back();
+      return;
+    }
     if (productDetail?.collection_id) {
       openCollection(productDetail.collection_id);
       return;
@@ -879,88 +882,8 @@ export default function App() {
     setContactModalOpen(false);
   }
 
-  function prevCollectionsSlide() {
-    setCollectionsSlide((prev) => Math.max(0, prev - 1));
-  }
-
-  function nextCollectionsSlide(totalSlides) {
-    setCollectionsSlide((prev) => Math.min(totalSlides - 1, prev + 1));
-  }
-
-  function onCollectionsPointerDown(event) {
-    if (cards.length <= collectionsPerSlide) return;
-    collectionsDraggingRef.current = true;
-    collectionsMovedRef.current = false;
-    collectionsDragStartXRef.current = event.clientX;
-    setCollectionsDragOffset(0);
-  }
-
-  function onCollectionsPointerMove(event) {
-    if (!collectionsDraggingRef.current) return;
-    const deltaX = event.clientX - collectionsDragStartXRef.current;
-    if (Math.abs(deltaX) > 6) collectionsMovedRef.current = true;
-    setCollectionsDragOffset(deltaX);
-  }
-
-  function onCollectionsPointerUp() {
-    if (!collectionsDraggingRef.current) return;
-    collectionsDraggingRef.current = false;
-    const threshold = 60;
-    if (collectionsDragOffset <= -threshold) {
-      nextCollectionsSlide(totalCollectionSlides);
-    } else if (collectionsDragOffset >= threshold) {
-      prevCollectionsSlide();
-    }
-    setCollectionsDragOffset(0);
-  }
-
-  function prevCategorySlide(categoryId) {
-    setCategorySlides((prev) => ({
-      ...prev,
-      [categoryId]: Math.max(0, (prev[categoryId] ?? 0) - 1),
-    }));
-  }
-
-  function nextCategorySlide(categoryId, totalSlides) {
-    setCategorySlides((prev) => ({
-      ...prev,
-      [categoryId]: Math.min(totalSlides - 1, (prev[categoryId] ?? 0) + 1),
-    }));
-  }
-
-  function onCategoryPointerDown(event, categoryId, totalSlides) {
-    if (totalSlides <= 1) return;
-    categoryDraggingRef.current[categoryId] = true;
-    categoryMovedRef.current[categoryId] = false;
-    categoryDragStartXRef.current[categoryId] = event.clientX;
-    setCategoryDragOffsets((prev) => ({ ...prev, [categoryId]: 0 }));
-  }
-
-  function onCategoryPointerMove(event, categoryId) {
-    if (!categoryDraggingRef.current[categoryId]) return;
-    const startX = categoryDragStartXRef.current[categoryId] ?? event.clientX;
-    const deltaX = event.clientX - startX;
-    if (Math.abs(deltaX) > 6) categoryMovedRef.current[categoryId] = true;
-    setCategoryDragOffsets((prev) => ({ ...prev, [categoryId]: deltaX }));
-  }
-
-  function onCategoryPointerUp(categoryId, totalSlides) {
-    if (!categoryDraggingRef.current[categoryId]) return;
-    categoryDraggingRef.current[categoryId] = false;
-    const threshold = 60;
-    const deltaX = categoryDragOffsets[categoryId] ?? 0;
-    if (deltaX <= -threshold) {
-      nextCategorySlide(categoryId, totalSlides);
-    } else if (deltaX >= threshold) {
-      prevCategorySlide(categoryId);
-    }
-    setCategoryDragOffsets((prev) => ({ ...prev, [categoryId]: 0 }));
-  }
-
   async function handleSortChange(categoryId, nextSort) {
     setCategorySorts((prev) => ({ ...prev, [categoryId]: nextSort }));
-    setCategorySlides((prev) => ({ ...prev, [categoryId]: 0 }));
-    setCategoryDragOffsets((prev) => ({ ...prev, [categoryId]: 0 }));
     const cachedProducts = readCache(
       categoryProductsCacheKey(categoryId, nextSort),
       COLLECTION_PAGE_CACHE_TTL_MS
@@ -1021,17 +944,15 @@ export default function App() {
     void handleSortChange(categoryId, nextSort);
   }
 
-  const totalCollectionSlides =
-    cards.length > 0 ? Math.ceil(cards.length / collectionsPerSlide) : 0;
   const hasSearchDropdownContent =
     searchLoading ||
     searchResults.length > 0 ||
     (searchQuery.trim().length >= 2 && searchResults.length === 0);
   const showSearchDropdown = (isMobileSearchOpen || isSearchOpen) && hasSearchDropdownContent;
   const showPageLoadingOverlay =
-    (isCollectionPage && detailLoading) ||
+    ((isCollectionPage || isCategoryProductsPage) && detailLoading) ||
     (isProductPage && productLoading) ||
-    (!isCollectionPage && !isProductPage && loading && cards.length > 0);
+    (!isCollectionPage && !isCategoryProductsPage && !isProductPage && loading && cards.length > 0);
 
   function toggleMobileSearch() {
     const nextState = !isMobileSearchOpen;
@@ -1053,7 +974,9 @@ export default function App() {
             linoleum-nk
           </button>
           <nav className="menu">
-            {!isCollectionPage && !isProductPage ? <a href="#contacts">Контакты</a> : null}
+            {!isCollectionPage && !isCategoryProductsPage && !isProductPage ? (
+              <a href="#contacts">Контакты</a>
+            ) : null}
           </nav>
           <button
             aria-label={isMobileSearchOpen ? 'Скрыть поиск' : 'Открыть поиск'}
@@ -1130,7 +1053,7 @@ export default function App() {
         ) : null}
       </header>
 
-      {!isCollectionPage && !isProductPage ? (
+      {!isCollectionPage && !isCategoryProductsPage && !isProductPage ? (
         <main id="top">
           <section className="hero">
             <div className="hero__bg">
@@ -1153,7 +1076,7 @@ export default function App() {
               </p>
               <div className="hero__actions">
                 <a className="btn btn--primary" href="#catalog">
-                  Смотреть коллекции
+                  Смотреть каталог
                 </a>
               </div>
             </div>
@@ -1162,67 +1085,42 @@ export default function App() {
           <section className="section" id="catalog" data-reveal>
             <div className="container">
               <div className="section__head">
-                <h2>Коллекции</h2>
+                <h2>Каталог</h2>
               </div>
 
               {error ? <p className="muted">{error}</p> : null}
               {!loading && !error && cards.length === 0 ? (
-                <p className="muted">Коллекции пока не добавлены.</p>
+                <p className="muted">Каталог пока не добавлены.</p>
               ) : null}
 
-              <div
-                className="collections-carousel"
-                onPointerDown={onCollectionsPointerDown}
-                onPointerMove={onCollectionsPointerMove}
-                onPointerUp={onCollectionsPointerUp}
-                onPointerCancel={onCollectionsPointerUp}
-                onPointerLeave={onCollectionsPointerUp}
-              >
+              <div className="collection-list">
                 {loading
-                  ? Array.from({ length: collectionsPerSlide }).map((_, index) => (
+                  ? Array.from({ length: MAIN_SKELETON_COUNT }).map((_, index) => (
                       <article
-                        className="card collections-carousel__item"
+                        className="collection-list__item card"
                         data-reveal
-                        key={`main-skeleton-${index}`}
-                        style={{ '--collections-per-slide': collectionsPerSlide }}
+                        key={`collection-skeleton-${index}`}
+                        style={{ '--reveal-delay': `${index * 55}ms` }}
                       >
                         <div className="card__media skeleton" />
                         <div className="card__body">
                           <div className="skeleton skeleton-line skeleton-line--title" />
                           <div className="skeleton skeleton-line skeleton-line--text" />
-                          <div className="skeleton skeleton-line skeleton-line--text-short" />
                         </div>
                       </article>
                     ))
-                  : null}
-                {!loading ? (
-                  <div
-                    className="collections-carousel__track"
-                    style={{
-                      '--collections-per-slide': collectionsPerSlide,
-                      transform: `translateX(calc(${-collectionsSlide} * (100% + var(--collections-gap)) + ${collectionsDragOffset}px))`,
-                      transition:
-                        collectionsDragOffset === 0
-                          ? 'transform 320ms cubic-bezier(.2,.8,.2,1)'
-                          : 'none',
-                    }}
-                  >
-                    {cards.map((card) => (
+                  : cards.map((card) => (
                       <article
-                        className="card card--interactive collections-carousel__item"
+                        className="collection-list__item card card--interactive"
                         data-reveal
                         key={card.id}
                         style={{
-                          '--collections-per-slide': collectionsPerSlide,
-                          '--reveal-delay': `${Math.min(240, card.id % 6 * 70)}ms`,
+                          '--reveal-delay': `${Math.min(240, (card.id % 6) * 55)}ms`,
                         }}
                       >
                         <button
-                          className="card__action-area"
-                          onClick={() => {
-                            if (collectionsMovedRef.current) return;
-                            openCollection(card.id);
-                          }}
+                          className="card__action-area collection-list__action"
+                          onClick={() => openCollection(card.id)}
                           type="button"
                         >
                           <div className="card__media">
@@ -1232,39 +1130,14 @@ export default function App() {
                               <div className="card__placeholder">linoleum-nk</div>
                             )}
                           </div>
-                      <div className="card__body">
-                        <h3>{card.title}</h3>
-                        <p>{card.shortDescription}</p>
-                      </div>
-                    </button>
-                  </article>
+                          <div className="card__body">
+                            <h3>{card.title}</h3>
+                            <p>{card.shortDescription}</p>
+                          </div>
+                        </button>
+                      </article>
                     ))}
-                  </div>
-                ) : null}
               </div>
-              {!loading && !error && totalCollectionSlides > 1 ? (
-                <div className="carousel-controls carousel-controls--collections">
-                  <button
-                    type="button"
-                    className="carousel-controls__btn"
-                    onClick={prevCollectionsSlide}
-                    disabled={collectionsSlide <= 0}
-                  >
-                    ←
-                  </button>
-                  <span className="carousel-controls__meta">
-                    {collectionsSlide + 1} / {totalCollectionSlides}
-                  </span>
-                  <button
-                    type="button"
-                    className="carousel-controls__btn"
-                    onClick={() => nextCollectionsSlide(totalCollectionSlides)}
-                    disabled={collectionsSlide >= totalCollectionSlides - 1}
-                  >
-                    →
-                  </button>
-                </div>
-              ) : null}
             </div>
           </section>
 
@@ -1317,34 +1190,25 @@ export default function App() {
 
             {detailLoading && !collectionDetail ? (
               <>
-                <section className="collection-head" data-reveal>
+              <section className="collection-head" data-reveal>
                   <div className="skeleton skeleton-line skeleton-line--head" />
                   <div className="skeleton skeleton-line skeleton-line--text" />
                   <div className="skeleton skeleton-line skeleton-line--text-short" />
                 </section>
-                {Array.from({ length: 2 }).map((_, index) => (
-                  <section className="category-block" key={`category-skeleton-${index}`}>
-                    <div className="category-block__head">
-                      <div className="skeleton skeleton-line skeleton-line--category" />
-                    </div>
-                    <div className="products-grid">
-                      {Array.from({ length: PRODUCT_SKELETON_COUNT }).map(
-                        (_, productIndex) => (
-                          <article
-                            className="product-card"
-                            key={`product-skeleton-${index}-${productIndex}`}
-                          >
-                            <div className="product-card__media skeleton" />
-                            <div className="product-card__body">
-                              <div className="skeleton skeleton-line skeleton-line--product-title" />
-                              <div className="skeleton skeleton-line skeleton-line--price" />
-                            </div>
-                          </article>
-                        )
-                      )}
-                    </div>
-                  </section>
-                ))}
+                <div className="category-list">
+                  {Array.from({ length: 3 }).map((_, index) => (
+                    <article
+                      className="category-list__item category-list__item--skeleton"
+                      key={`category-skeleton-${index}`}
+                    >
+                      <div className="category-list__content">
+                        <div className="skeleton skeleton-line skeleton-line--category" />
+                        <div className="skeleton skeleton-line skeleton-line--text" />
+                      </div>
+                      <div className="skeleton category-list__button-skeleton" />
+                    </article>
+                  ))}
+                </div>
               </>
             ) : null}
 
@@ -1352,229 +1216,178 @@ export default function App() {
                 <section className="collection-head" data-reveal>
                 <h1 className="collection-head__title">{collectionDetail.title}</h1>
                 <p className="collection-head__description">
-                  {collectionDetail.description || 'Описание коллекции отсутствует.'}
+                  {collectionDetail.description || 'Описание каталога отсутствует.'}
                 </p>
               </section>
             ) : null}
 
-            {categories.map((category) => {
-              const currentSort = categorySorts[category.id] ?? DEFAULT_SORT;
-              const productsPayload = categoryProducts[category.id] ?? {
-                items: [],
-                total: 0,
-                loading: true,
-                error: '',
-              };
-              const currentSlide = categorySlides[category.id] ?? 0;
-              const allProducts = Array.isArray(productsPayload.items)
-                ? productsPayload.items
-                : [];
-              const showInlineLoader =
-                productsPayload.loading && allProducts.length > 0;
-              const showSkeletonLoader =
-                productsPayload.loading && allProducts.length === 0;
-              const productPages = splitIntoChunks(
-                allProducts,
-                PRODUCTS_SLIDE_SIZE
-              );
-              const totalSlides = productPages.length;
-              const safeCurrentSlide =
-                totalSlides > 0 ? Math.min(currentSlide, totalSlides - 1) : 0;
-              const dragOffset = categoryDragOffsets[category.id] ?? 0;
-
-              return (
-                <section className="category-block" key={category.id} data-reveal>
-                  <div className="category-block__head">
-                    <div>
-                      <h2>{category.title}</h2>
-                      <p className="category-block__description muted">
-                        {truncateText(
-                          category.description || 'Описание категории отсутствует.',
-                          160
-                        )}
-                      </p>
-                      <p className="muted">
-                        Товаров: {productsPayload.total ?? 0}
-                      </p>
-                    </div>
-
-                    <div className="sort-box">
-                      <span>Сортировка</span>
-                      <div className="sort-box__control">
-                        <button
-                          type="button"
-                          className="sort-box__toggle"
-                          onClick={() => handleSortToggle(category.id)}
-                        >
-                          Цена: {currentSort === 'price_desc' ? '↓' : '↑'}
-                        </button>
-                        {showInlineLoader ? (
-                          <span className="inline-spinner" aria-label="Загрузка" />
-                        ) : null}
-                      </div>
-                    </div>
+            <div className="category-list">
+              {categories.map((category) => (
+                  <button
+                  className="category-list__item"
+                    data-reveal
+                  key={category.id}
+                  onClick={() => openCategory(activeCollectionId, category.id)}
+                    style={{
+                      '--reveal-delay': `${Math.min(240, (category.id % 6) * 55)}ms`,
+                    }}
+                  type="button"
+                >
+                  <div className="category-list__media">
+                    {category.media?.url ? (
+                      <img
+                        src={formatImageUrl(category.media.url)}
+                        alt={category.title}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="card__placeholder">linoleum-nk</div>
+                    )}
                   </div>
-
-                  {productsPayload.error ? (
-                    <p className="muted">{productsPayload.error}</p>
-                  ) : null}
-                  {!productsPayload.loading &&
-                  !productsPayload.error &&
-                  productsPayload.items.length === 0 ? (
-                    <p className="muted">В этой категории пока нет товаров.</p>
-                  ) : null}
-
-                  {showSkeletonLoader ? (
-                    <div className="products-grid">
-                      {Array.from({ length: PRODUCT_SKELETON_COUNT }).map(
-                        (_, index) => (
-                          <article
-                            className="product-card"
-                            key={`product-skeleton-live-${category.id}-${index}`}
-                            data-reveal
-                          >
-                            <div className="product-card__media skeleton" />
-                            <div className="product-card__body">
-                              <div className="skeleton skeleton-line skeleton-line--product-title" />
-                              <div className="skeleton skeleton-line skeleton-line--price" />
-                            </div>
-                          </article>
-                        )
+                  <div className="category-list__content">
+                    <h2>{category.title}</h2>
+                    <p className="muted">
+                      {truncateText(
+                        category.description || 'Описание категории отсутствует.',
+                        160
                       )}
-                    </div>
-                  ) : (
-                    <div
-                      className="product-carousel"
-                      onPointerDown={(event) =>
-                        onCategoryPointerDown(event, category.id, totalSlides)
-                      }
-                      onPointerMove={(event) =>
-                        onCategoryPointerMove(event, category.id)
-                      }
-                      onPointerUp={() => onCategoryPointerUp(category.id, totalSlides)}
-                      onPointerCancel={() =>
-                        onCategoryPointerUp(category.id, totalSlides)
-                      }
-                      onPointerLeave={() =>
-                        onCategoryPointerUp(category.id, totalSlides)
-                      }
+                    </p>
+                  </div>
+                </button>
+              ))}
+              {!detailLoading && !detailError && categories.length === 0 ? (
+                <p className="muted">В этой коллекции пока нет категорий.</p>
+              ) : null}
+            </div>
+          </div>
+        </main>
+      ) : isCategoryProductsPage ? (
+        <main className="section">
+          <div className="container collection-page">
+            <button
+              className="back-link"
+              onClick={closeCategoryProductsPage}
+              type="button"
+            >
+              ← Назад к категориям
+            </button>
+
+            {detailError ? <p className="muted">{detailError}</p> : null}
+            {activeCategoryProducts.error ? (
+              <p className="muted">{activeCategoryProducts.error}</p>
+            ) : null}
+
+            {activeCategory ? (
+              <section className="collection-head" data-reveal>
+                <h1 className="collection-head__title">{activeCategory.title}</h1>
+                <p className="collection-head__description">
+                  {activeCategory.description || 'Описание категории отсутствует.'}
+                </p>
+                <div className="category-products__toolbar">
+                  <p className="muted">Товаров: {activeCategoryProducts.total}</p>
+                  <div className="sort-box">
+                    <span>Сортировка</span>
+                    <button
+                      type="button"
+                      className="sort-box__toggle"
+                      onClick={() => handleSortToggle(activeCategoryId)}
                     >
-                      {showInlineLoader ? (
-                        <div className="category-loading-overlay" aria-hidden="true">
-                          <span className="loading-spinner loading-spinner--lg" />
-                        </div>
-                      ) : null}
-                      <div
-                        className="product-carousel__track"
-                        style={{
-                          transform: `translateX(calc(${-safeCurrentSlide} * (100% + var(--products-gap)) + ${dragOffset}px))`,
-                          transition:
-                            dragOffset === 0
-                              ? 'transform 320ms cubic-bezier(.2,.8,.2,1)'
-                              : 'none',
-                        }}
-                      >
-                        {productPages.map((pageItems, pageIndex) => (
-                          <div
-                            className="product-carousel__page"
-                            key={`category-${category.id}-page-${pageIndex}`}
-                          >
-                            <div className="products-grid">
-                              {pageItems.map((product, productIndex) => (
-                                <article
-                                  className="product-card product-card--interactive"
-                                  key={product.id}
-                                  data-reveal
-                                  style={{
-                                    '--reveal-delay': `${Math.min(
-                                      240,
-                                      (pageIndex * PRODUCTS_SLIDE_SIZE + productIndex) * 55
-                                    )}ms`,
-                                  }}
-                                >
-                                  <button
-                                    type="button"
-                                    className="card__action-area"
-                                    onClick={() => {
-                                      if (categoryMovedRef.current[category.id]) return;
-                                      openProduct(product.id);
-                                    }}
-                                  >
-                                    <div className="product-card__media">
-                                      {product.media?.url ? (
-                                        <img
-                                          src={formatImageUrl(product.media.url)}
-                                          alt={product.title}
-                                          loading="lazy"
-                                        />
-                                      ) : (
-                                        <div className="card__placeholder">linoleum-nk</div>
-                                      )}
-                                    </div>
-                                    <div className="product-card__body">
-                                      <h3>{product.title}</h3>
-                                      <div className="product-card__meta">
-                                        <p
-                                          className={`availability ${
-                                            product.is_availability
-                                              ? 'availability--yes'
-                                              : 'availability--no'
-                                          }`}
-                                        >
-                                          <span className="availability__icon" aria-hidden="true">
-                                            {product.is_availability ? '✓' : '⊘'}
-                                          </span>
-                                          <span>{product.is_availability ? 'В наличии' : 'Нет в наличии'}</span>
-                                        </p>
-                                        <p className="product-card__price">
-                                          {product.price} ₽ / {product.metric_unit || 'м²'}
-                                        </p>
-                                      </div>
-                                    </div>
-                                  </button>
-                                </article>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
+                      Цена: {activeCategorySort === 'price_desc' ? '↓' : '↑'}
+                    </button>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            {activeCategoryProducts.loading ? (
+              <div className="products-list">
+                {Array.from({ length: PRODUCT_SKELETON_COUNT }).map((_, index) => (
+                  <article
+                    className="product-list-item"
+                    data-reveal
+                    key={`product-list-skeleton-${index}`}
+                    style={{ '--reveal-delay': `${index * 55}ms` }}
+                  >
+                    <div className="product-list-item__media skeleton" />
+                    <div className="product-list-item__body">
+                      <div className="skeleton skeleton-line skeleton-line--product-title" />
+                      <div className="skeleton skeleton-line skeleton-line--text" />
+                      <div className="skeleton skeleton-line skeleton-line--price" />
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : null}
+
+            {!detailLoading && !activeCategory && !detailError ? (
+              <p className="muted">Категория не найдена.</p>
+            ) : null}
+            {!activeCategoryProducts.loading &&
+            !activeCategoryProducts.error &&
+            activeCategoryProducts.items.length === 0 ? (
+              <p className="muted">В этой категории пока нет товаров.</p>
+            ) : null}
+
+            {!activeCategoryProducts.loading && activeCategoryProducts.items.length > 0 ? (
+              <div className="products-list">
+                {activeCategoryProducts.items.map((product) => (
+                  <article
+                    className="product-list-item"
+                    data-reveal
+                    key={product.id}
+                    style={{
+                      '--reveal-delay': `${Math.min(240, (product.id % 6) * 55)}ms`,
+                    }}
+                  >
+                    <button
+                      className="product-list-item__action"
+                      onClick={() => openProduct(product.id)}
+                      type="button"
+                    >
+                      <div className="product-list-item__media">
+                        {product.media?.url ? (
+                          <img
+                            src={formatImageUrl(product.media.url)}
+                            alt={product.title}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="card__placeholder">linoleum-nk</div>
+                        )}
                       </div>
-                    </div>
-                  )}
-                  {!productsPayload.loading &&
-                  !productsPayload.error &&
-                  totalSlides > 1 ? (
-                    <div className="carousel-controls">
-                      <button
-                        type="button"
-                        className="carousel-controls__btn"
-                        onClick={() => prevCategorySlide(category.id)}
-                        disabled={safeCurrentSlide <= 0}
-                      >
-                        ←
-                      </button>
-                      <span className="carousel-controls__meta">
-                        {safeCurrentSlide + 1} / {totalSlides}
-                      </span>
-                      <button
-                        type="button"
-                        className="carousel-controls__btn"
-                        onClick={() => nextCategorySlide(category.id, totalSlides)}
-                        disabled={safeCurrentSlide >= totalSlides - 1}
-                      >
-                        →
-                      </button>
-                    </div>
-                  ) : null}
-                </section>
-              );
-            })}
+                      <div className="product-list-item__body">
+                        <h2>{product.title}</h2>
+                        <p className="product-list-item__description">
+                          {truncateText(product.description || '', 240)}
+                        </p>
+                        <div className="product-card__meta">
+                          <p
+                            className={`availability ${product.is_availability ? 'availability--yes' : 'availability--no'}`}
+                          >
+                            <span className="availability__icon" aria-hidden="true">
+                              {product.is_availability ? '✓' : '⊘'}
+                            </span>
+                            <span>
+                              {product.is_availability ? 'В наличии' : 'Нет в наличии'}
+                            </span>
+                          </p>
+                          <p className="product-card__price">
+                            {product.price} ₽ / {product.metric_unit || 'м²'}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  </article>
+                ))}
+              </div>
+            ) : null}
           </div>
         </main>
       ) : (
         <main className="section">
           <div className="container collection-page" data-reveal>
             <button className="back-link" onClick={closeProductPage} type="button">
-              ← Назад к коллекции
+              ← Назад к каталогу
             </button>
 
             {productError ? <p className="muted">{productError}</p> : null}
@@ -1656,11 +1469,10 @@ export default function App() {
                               <li className="product-specs__item">
                                 <span className="product-specs__label">Наличие</span>
                                 <span
-                                  className={`availability ${
-                                    productDetail.is_availability
-                                      ? 'availability--yes'
-                                      : 'availability--no'
-                                  }`}
+                                  className={`availability ${productDetail.is_availability
+                                    ? 'availability--yes'
+                                    : 'availability--no'
+                                    }`}
                                 >
                                   <span className="availability__icon" aria-hidden="true">
                                     {productDetail.is_availability ? '✓' : '⊘'}
@@ -1745,32 +1557,17 @@ export default function App() {
             >
               ×
             </button>
-            <h3>Свяжитесь с нами</h3>
             <p className="muted">
               Быстро проконсультируем по товару и наличию.
             </p>
             <div className="contact-modal__actions">
-              <a className="btn btn--primary" href="tel:+79000000000">
-                {CONTACT_PHONE}
-              </a>
+              {CONTACT_PHONES.map((phone) => (
+                <a className="btn btn--primary" href={`tel:${phone}`} key={phone}>
+                  {phone}
+                </a>
+              ))}
               <a className="btn contact-modal__mail" href={`mailto:${CONTACT_EMAIL}`}>
                 {CONTACT_EMAIL}
-              </a>
-              <a
-                className="btn contact-modal__mail"
-                href={MAX_MESSENGER_URL}
-                rel="noreferrer"
-                target="_blank"
-              >
-                MAX
-              </a>
-              <a
-                className="btn contact-modal__mail"
-                href={TELEGRAM_URL}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Telegram
               </a>
             </div>
           </div>
